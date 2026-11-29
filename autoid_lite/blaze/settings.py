@@ -29,7 +29,8 @@ class Cfg:
         self.concurrency = min(16, max(1, int(g("BLAZE_CONCURRENCY", "6"))))        # simultaneous requests to Blaze (the Blaze page itself sent 8 slug requests within 2 seconds)
         self.retry_max = max(5, int(g("BLAZE_RETRY_MAX_SECS", "60")))              # a failing show is retried with a growing delay (poll interval, doubled each failure) up to this many seconds
         self.ignore_shows = [x.strip().upper() for x in g("BLAZE_IGNORE_SHOW_TITLES").split(",") if x.strip()]
-        self.poll = max(5, int(g("BLAZE_POLL_SECS", "15"))); self.days = max(1, int(g("BLAZE_MEDIA_DAYS", "2"))); self.fullscan_days = max(self.days, int(g("BLAZE_FULLSCAN_DAYS", "365") or "365"))      # v11.1.0 Full scan: how many days back the Add media "Full scan" search looks
+        self.poll = max(5, int(g("BLAZE_POLL_SECS", "15"))); self.days = max(1, int(g("BLAZE_MEDIA_DAYS", "2"))); self.fullscan_days = self.days
+        self.archive_days = max(1, int(g("BLAZE_ARCHIVE_DAYS", "365") or "365")); self.archive_group = g("BLAZE_ARCHIVE_GROUP", "PROMOS").strip().upper() or "PROMOS"
         self.version_mode = g("BLAZE_VERSION_MODE", "desk").lower()                             # v9.6: a clip of version 2 or higher ("+ Version"): desk = never attached by the tool, the desk does it; auto = attached, then the previous version's clip is removed
         if self.version_mode not in ("desk", "auto"): raise SystemExit("BLAZE_VERSION_MODE must be desk or auto (now %r)" % self.version_mode)
         self.lookahead_h = max(0, float(g("BLAZE_SHOW_LOOKAHEAD_HOURS", "5")))                 # v9.5.1: shows of the next calendar date that start within this many hours (and before the broadcast day ends) are followed already, so a 00:00 show is not missed

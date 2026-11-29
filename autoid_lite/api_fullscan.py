@@ -1,5 +1,5 @@
-"""v11.1.0 Full scan (Add media): the dashboard's Add media lists the files Quick Support already knows (the last BLAZE_MEDIA_DAYS days). With the 'Full scan' check box ON, the typed text is searched in ALL of Blaze's media
-(BLAZE_FULLSCAN_DAYS days back, default 365) and the editor picks one of the files found. The check box is OFF by default, and everything with it OFF is exactly the old behaviour.
+"""v11.1.0 Full scan (Add media): the dashboard's Add media lists the files Quick Support already knows (the last BLAZE_MEDIA_DAYS days). With the 'Full scan' check box ON, the typed text is searched in Blaze's media list
+using the same BLAZE_MEDIA_DAYS window and the editor picks one of the files found. Archive Select is separate: it reads BLAZE_ARCHIVE_DAYS (default 365) from BLAZE_ARCHIVE_GROUP (default PROMOS).
 Nothing here writes to Blaze. A scan is a read-only LIST request that carries the search text (the poller answers it, see blaze/fullscan.py); an attach of a file found that way is the normal ADD request
 (same Yes first, same poller rules, same read-back). It sits in its own mixin (before SupportMixin) so that api_support.py, the Quick Support source, stays exactly as it was."""
 from __future__ import annotations
@@ -11,6 +11,20 @@ from .db import now_iso
 
 
 class FullScanMixin:
+    def a_sup_archive(self, r):
+        """Queue a read-only media archive scan for one exact bulletin/story pair."""
+        self.sup_on()
+        b = r.body
+        with self.db.tx() as cur:
+            st = self.sup_story(cur, opt(b.get("rundown")), opt(b.get("story"))); self.sup_expire(cur)
+            sid = "archive:" + st["blaze_story_id"]
+            old = cur.one("SELECT id FROM support_jobs WHERE kind='LIST' AND state IN ('QUEUED','WORKING') AND blaze_story_id=? AND blaze_rundown_id=? AND media_name=? ORDER BY id DESC LIMIT 1",
+                           (sid, st["blaze_rundown_id"], "__ARCHIVE_PROMOS__"))
+            if old: return {"id": old["id"]}
+            jid = cur.insert("""INSERT INTO support_jobs(kind,state,by_user,created_at,updated_at,expires_at,blaze_rundown_id,rundown,blaze_story_id,story,media_name) VALUES('LIST','QUEUED',?,?,?,?,?,?,?,?,?)""",
+                             (r.user["username"], now_iso(), now_iso(), iso_in(LIST_SECS), st["blaze_rundown_id"], st["rundown"], sid, self.sup_title(st), "__ARCHIVE_PROMOS__"))
+            return {"id": jid}
+
     def a_sup_find(self, r):
         """Ask the poller to search the whole Blaze media list for files whose name contains the typed text. Read only."""
         self.sup_on(); b = r.body; text = sup_text(b.get("name"), "the search text", NAME_MAX)

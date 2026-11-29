@@ -7,9 +7,28 @@ from .keys import media_pending
 
 class FullScanMixin:
     def sup_list(self, j):
+        if j.get("media_name") == "__ARCHIVE_PROMOS__":
+            if not self.sup_claim(j, "Loading the media archive"): return
+            days = getattr(self.c, "archive_days", 365)
+            group = getattr(self.c, "archive_group", "PROMOS")
+            try:
+                ms, total, complete = self.rt(lambda: self.b.archive_pages(days, group, per_page=500, max_pages=100))
+            except Exception as e:
+                return self.sup_post(j, "FAILED", "Blaze did not answer (%s: %s)" % (type(e).__name__, e))
+            seen, out = set(), []
+            for m in ms:
+                t = str(m.get("title") or m.get("description") or "")
+                mid = m.get("id")
+                if mid is None or mid in seen or not t: continue
+                seen.add(mid)
+                out.append({"media_id": str(mid), "name": t, "found_at": m.get("modifiedDate") or m.get("createdDate") or m.get("createdTime"), "group": m.get("objGroup"), "ready": not media_pending(m)})
+            msg = "%d file(s) found" % len(out)
+            if not complete: msg += " (archive may be partial)"
+            self.sup_post(j, "DONE", msg, {"media": out, "days": days, "total": total if isinstance(total, int) else len(out), "text": "", "complete": complete})
+            return
         if not j.get("media_name"): return super().sup_list(j)                     # the delete picker's story list: untouched
         if not self.sup_claim(j, "Scanning the full media list in Blaze"): return
-        text = re.sub(r"\.[A-Za-z0-9]{2,4}$", "", (j.get("media_name") or "").strip()); days = getattr(self.c, "fullscan_days", 365)
+        text = re.sub(r"\.[A-Za-z0-9]{2,4}$", "", (j.get("media_name") or "").strip()); days = getattr(self.c, "fullscan_days", getattr(self.c, "days", 2))
         try: ms, total = self.rt(lambda: self.b.media_search(text, days, 100))
         except Exception as e: return self.sup_post(j, "FAILED", "Blaze did not answer (%s: %s)" % (type(e).__name__, e))
         low, seen, out = text.lower(), set(), []
@@ -24,5 +43,5 @@ class FullScanMixin:
         if st != "missing" or not j.get("media_id") or not j.get("media_name"): return st, m
         from .keys import judge
         text = re.sub(r"\.[A-Za-z0-9]{2,4}$", "", (j.get("media_name") or "").strip()); mid = str(j["media_id"])
-        ms, _ = self.rt(lambda: self.b.media_search(text, getattr(self.c, "fullscan_days", 365), 100))
+        ms, _ = self.rt(lambda: self.b.media_search(text, getattr(self.c, "fullscan_days", getattr(self.c, "days", 2)), 100))
         return judge([x for x in ms if str(x.get("id")) == mid][:1], self.c.settle)

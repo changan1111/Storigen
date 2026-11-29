@@ -422,6 +422,7 @@ body.rsz,body.rsz *{user-select:none!important}
   <div class="fc"><label class="mut"><input type="checkbox" id="fnote"> notify me (sound + desktop notification) when a clip becomes ready</label></div>
   <div id="fsum" class="mut"></div><div id="flist"></div></aside><div id="toasts" aria-live="polite"></div>
 <div id="supbox" class="hide"><h2>Quick Support</h2><div class="notice sup-note" role="note"><strong>For exceptions only.</strong> Clips are attached automatically as soon as their file reaches Nitro, so please use these buttons only when something really needs fixing.</div><div class="acts sup-acts"><button type="button" class="ok" id="supadd">Add media</button><button type="button" id="supdel" title="Takes one clip out of a story in Blaze. The file itself stays in Nitro.">Delete media</button></div><div id="supform" class="hide"></div><h3>Queue and results</h3><div class="mut" id="supqn"></div><div id="supq"></div></div>
+<div id="archivebox" class="hide"><h2>Archive Select</h2><div class="mut">Select a bulletin and story, search the configured Blaze PROMOS archive, then attach one file. Matches use clip name and MOS clip ID.</div><div class="fc"><select id="archive-day" aria-label="Archive bulletin day"></select><select id="archive-bulletin" aria-label="Bulletin"></select><select id="archive-story" aria-label="Story"></select></div><div class="fc"><input type="search" id="archive-search" placeholder="Search clip name or MOS clip ID" aria-label="Search archive"><span class="mut" id="archive-count"></span></div><div class="acts"><button type="button" class="ok" id="archive-load">Load PROMOS archive</button></div><div id="archive-list" aria-live="polite"></div></div>
 <div id="missbox" class="hide"><div class="eh"><h2>Missing-clip board</h2><label class="mut"><input type="checkbox" id="missaired"> also show bulletins that have already aired</label><span class="mut" id="missum"></span></div><div class="notice sup-note" role="note">Stories that have <strong>no clip attached yet</strong>, soonest bulletin first. A bulletin that starts in less than <strong id="missmin">20</strong> minutes turns <strong>red</strong>. <strong>Add media</strong> is one click away on every row. An admin can change the limit or switch this board off under Users &gt; Features.</div><div id="misslist"></div></div><div id="smokebox" class="hide"><h2>Bulletin smoke test</h2><div class="mut">Pick a bulletin and press <strong>Quick test</strong>: it counts the stories that have a clip attached and lists the ones that do not. It reads Storigen's own record (kept up to date by the Blaze poller) and sends nothing to Blaze.</div><div class="smk-pick"><select id="smokesel" aria-label="Bulletin"></select><button type="button" class="ok" id="smokego">Quick test</button></div><div id="smokeres" aria-live="polite"></div></div>
 <div id="insbox" class="hide"></div>
 <div id="deskbox" class="hide"><div class="eh"><h2>Recent activity</h2><label class="mut">Show the last <select id="evh" aria-label="Time window"><option value="1">1 hour</option><option value="2">2 hours</option><option value="4">4 hours</option></select></label><span class="mut" id="evn"></span></div><table id="ev"></table></div>
@@ -466,10 +467,11 @@ function setShow(v){showf=v;lsSet("autoid_show",v)}
 function setUser(v){userf=v;lsSet("autoid_user",v)}
 function setEditor(v){editf=v;lsSet("autoid_editor",v)}
 let createdf=lsGet("autoid_created")||"";function setCreated(v){createdf=v;lsSet("autoid_created",v)}
-let pgTab=["rundown","feed","activity","users","support","missing","smoke","insights"].includes(lsGet("autoid_tab"))?lsGet("autoid_tab"):"rundown",evHours=[1,2,4].includes(Number(lsGet("autoid_evh")))?Number(lsGet("autoid_evh")):1;
+let pgTab=["rundown","feed","activity","users","support","archive","missing","smoke","insights"].includes(lsGet("autoid_tab"))?lsGet("autoid_tab"):"rundown",evHours=[1,2,4].includes(Number(lsGet("autoid_evh")))?Number(lsGet("autoid_evh")):1;
 function syncTab(){      // v10.9.5: show the one tab that is chosen; a tab the person may not use falls back to the Rundown
-  if(me&&!(pgTab==="rundown"||pgTab==="feed"||(pgTab==="activity"&&can("events"))||(pgTab==="users"&&can("users"))||(pgTab==="support"&&cfg.support!==false)||pgTab==="insights"||(pgTab==="missing"&&featOf("missing_board").on)||(pgTab==="smoke"&&featOf("smoke_test").on))){pgTab="rundown";lsSet("autoid_tab",pgTab)}
-  toggleCls($("#tab-rundown"),"hide",pgTab!=="rundown");toggleCls($("#deskbox"),"hide",pgTab!=="activity");toggleCls($("#adminbox"),"hide",pgTab!=="users");toggleCls($("#supbox"),"hide",pgTab!=="support");toggleCls($("#insbox"),"hide",pgTab!=="insights");toggleCls($("#missbox"),"hide",pgTab!=="missing");toggleCls($("#smokebox"),"hide",pgTab!=="smoke");
+  if(me&&cfg.support!==false&&can("view"))archiveNav();
+  if(me&&!(pgTab==="rundown"||pgTab==="feed"||(pgTab==="activity"&&can("events"))||(pgTab==="users"&&can("users"))||(pgTab==="support"&&cfg.support!==false)||(pgTab==="archive"&&cfg.support!==false&&can("view"))||pgTab==="insights"||(pgTab==="missing"&&featOf("missing_board").on)||(pgTab==="smoke"&&featOf("smoke_test").on))){pgTab="rundown";lsSet("autoid_tab",pgTab)}
+  toggleCls($("#tab-rundown"),"hide",pgTab!=="rundown");toggleCls($("#deskbox"),"hide",pgTab!=="activity");toggleCls($("#adminbox"),"hide",pgTab!=="users");toggleCls($("#supbox"),"hide",pgTab!=="support");toggleCls($("#archivebox"),"hide",pgTab!=="archive");toggleCls($("#insbox"),"hide",pgTab!=="insights");toggleCls($("#missbox"),"hide",pgTab!=="missing");toggleCls($("#smokebox"),"hide",pgTab!=="smoke");
   for(const b of document.querySelectorAll("#nav [data-tab]")){const on=b.dataset.tab===pgTab;toggleCls(b,"on",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}
   const ev=$("#navev"),us=$("#navus");if(me){ev.style.display=can("events")?"":"none";us.style.display=can("users")?"":"none";$("#navsup").style.display=cfg.support===false?"none":"";$("#navmiss").style.display=featOf("missing_board").on?"":"none";$("#navsmoke").style.display=featOf("smoke_test").on?"":"none"}
   if(me){if(pgTab==="feed"){if(feed.mode!=="tab")feedMode("tab");if(!feed.open)openFeed()}else if(feed.open&&feed.mode==="tab")closeFeed()}}
@@ -671,6 +673,7 @@ async function load(){
 async function loadTab(){      // v10.9.5: only the tab on screen asks the server for its data
   if(pgTab==="insights")insLoad();
   if(pgTab==="support"&&cfg.support!==false)supShow();
+  if(pgTab==="archive"&&cfg.support!==false)archiveInit();
   if(pgTab==="missing"&&featOf("missing_board").on)missLoad();
   if(pgTab==="smoke"&&featOf("smoke_test").on)smokeShow();
   if(pgTab==="activity"&&can("events")){const ev=await api("/api/events?limit=500&hours="+evHours),t=$("#ev"),h=evHours+(evHours===1?" hour":" hours");
@@ -918,6 +921,62 @@ function supPicker(ph,onPick){const w=el("div","spk"),inp=el("input");inp.type="
       const b=el("button","spi"+(cur&&cur.id===it.id?" on":""));b.type="button";b.append(el("span",null,it.label));if(it.sub)b.append(el("small",null,it.sub));b.onclick=()=>{cur=it;draw();onPick(it)};ul.append(b)}
     if(!n)ul.append(el("div","mut sp0",items.length?"No match":"Nothing to choose from yet"));else if(more)ul.append(el("div","mut sp0","More files match: type to narrow the list"))};
   inp.oninput=draw;draw();return{el:w,set(a){items=a;cur=null;draw()},get value(){return cur},reset(){cur=null;inp.value="";draw()}}}
+const ARCHIVE={init:false,media:[],page:1,bulletin:"",story:"",busy:false};
+function archiveNav(){const nav=$("#nav");if(!nav||$("#navarchive"))return;const b=document.createElement("button");b.id="navarchive";b.type="button";b.dataset.tab="archive";b.textContent="Archive Select";b.onclick=()=>setTab("archive");nav.append(b)}
+async function archiveInit(){
+  archiveNav();
+  const day=$("#archive-day"),bul=$("#archive-bulletin"),story=$("#archive-story");
+  if(!ARCHIVE.init){ARCHIVE.init=true;const d=$("#day");if(d&&d.value)day.value=d.value;else day.value=new Date().toISOString().slice(0,10)}
+  day.onchange=()=>archiveBulletins();
+  await archiveBulletins();
+}
+async function archiveBulletins(){
+  const day=$("#archive-day"),bul=$("#archive-bulletin"),story=$("#archive-story");
+  bul.replaceChildren(new Option("Select bulletin",""));story.replaceChildren(new Option("Select story",""));
+  const d=(day.value||"").replaceAll("-","");if(!d)return;
+  try{const r=await api("/api/support/bulletins?day="+encodeURIComponent(d));for(const b of r.bulletins)bul.append(new Option(b.name+" · "+(b.id||""),b.id));}
+  catch(e){if(e.message!=="login")alert(e.message)}
+  bul.onchange=()=>archiveStories();story.onchange=()=>{ARCHIVE.story=story.value};
+  archiveStories();
+}
+async function archiveStories(){
+  const bul=$("#archive-bulletin"),story=$("#archive-story");story.replaceChildren(new Option("Select story",""));ARCHIVE.bulletin=bul.value;ARCHIVE.story="";
+  if(!bul.value)return;
+  try{const r=await api("/api/support/stories?rundown="+encodeURIComponent(bul.value));for(const s of r.stories)story.append(new Option((s.pos!=null?(s.pos+1)+" ":"")+s.title,s.id));}
+  catch(e){if(e.message!=="login")alert(e.message)}
+}
+function archiveRender(){
+  const box=$("#archive-list"),q=$("#archive-search").value.trim().toLower();box.replaceChildren();
+  const matches=ARCHIVE.media.filter(m=>!q||((m.name||"")+" "+(m.media_id||"")).toLowerCase().includes(q));
+  $("#archive-count").textContent=matches.length+" match"+(matches.length===1?"":"es")+" · 500 per page";
+  const pages=Math.max(1,Math.ceil(matches.length/500));ARCHIVE.page=Math.min(ARCHIVE.page,pages);
+  const start=(ARCHIVE.page-1)*500,rows=matches.slice(start,start+500);
+  const t=el("table"),h=el("tr");for(const x of ["Clip name","MOS clip ID","Group","Found"])h.append(el("th",null,x));h.append(el("th",null,"Action"));t.append(h);
+  for(const m of rows){const r=el("tr");
+    r.append(el("td",null,m.name),el("td",null,m.media_id),el("td",null,m.group||"-"),el("td",null,m.found_at?new Date(m.found_at).toLocaleString():"-"));
+    const td=el("td"),go=el("button","ok","Attach");go.type="button";
+    go.onclick=async()=>{if(!ARCHIVE.bulletin||!ARCHIVE.story){alert("Select a bulletin and story first.");return}
+      const yes=await supAsk("Attach this archived clip?",["Bulletin ID: "+ARCHIVE.bulletin,"Story ID: "+ARCHIVE.story,"Clip: "+m.name,"MOS clip ID: "+m.media_id],"Yes, attach");if(!yes)return;
+      try{await post("/api/support/add",{rundown:ARCHIVE.bulletin,story:ARCHIVE.story,full_scan:true,media_id:m.media_id,media_title:m.name,confirm:true});delToast("Attach requested: "+m.name+". The result appears in Quick Support.");supPoll()}
+      catch(e){if(e.message!=="login")alert(e.message)}};td.append(go);r.append(td);t.append(r)}
+  box.append(t);
+  if(matches.length){const nav=el("div","acts"),prev=el("button",null,"Previous"),next=el("button",null,"Next");prev.type=next.type="button";prev.disabled=ARCHIVE.page<=1;next.disabled=ARCHIVE.page>=pages;prev.onclick=()=>{ARCHIVE.page--;archiveRender()};next.onclick=()=>{ARCHIVE.page++;archiveRender()};nav.append(prev,el("span","mut","Page "+ARCHIVE.page+" / "+pages),next);box.append(nav)}
+  else box.append(el("div","mut","No archive clips match this search."));
+}
+$("#archive-search").oninput=()=>{ARCHIVE.page=1;archiveRender()};
+$("#archive-load").onclick=async()=>{
+  ARCHIVE.bulletin=$("#archive-bulletin").value;ARCHIVE.story=$("#archive-story").value;
+  if(!ARCHIVE.bulletin||!ARCHIVE.story){alert("Select a bulletin and story first.");return}
+  if(ARCHIVE.busy)return;ARCHIVE.busy=true;const btn=$("#archive-load"),box=$("#archive-list");btn.disabled=true;btn.textContent="Loading archive…";box.replaceChildren(el("div","mut","Scanning Blaze for the configured PROMOS archive…"));
+  try{
+    const id=(await post("/api/support/archive",{rundown:ARCHIVE.bulletin,story:ARCHIVE.story})).id;let j=null;
+    for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,i<3?500:1000));try{j=await api("/api/support/jobs/"+id)}catch(e){if(e.message==="login")return;continue}if(j.state==="DONE"||j.state==="FAILED")break}
+    if(!j||j.state!=="DONE")throw new Error("Could not load the archive: "+((j&&j.msg)||"no answer in time")+".");
+    ARCHIVE.media=(j.result&&j.result.media)||[];ARCHIVE.page=1;$("#archive-search").value="";
+    archiveRender();
+  }catch(e){if(e.message!=="login")box.replaceChildren(el("div","supwarn",e.message))}
+  finally{ARCHIVE.busy=false;btn.disabled=false;btn.textContent="Load PROMOS archive"}
+};
 async function supFind(rundown,story,name){return (await post("/api/support/find",{rundown,story,name})).id}      // v11.1.0 Full scan: a read-only search of all Blaze media
 function supShow(){supBuild();supRenderQueue()}
 function supBuild(){}      // the form is built when a button is pressed; the queue table is drawn by supRenderQueue

@@ -145,6 +145,17 @@ class Blaze:
             if ignored: st["state"] = "ignored"; continue
             st["files"] = n; complete = complete and gc
         return out, total, complete
+    def archive_pages(self, days, group, per_page=500, max_pages=100):
+        """Read only one configured media group for the separate Archive Select tab."""
+        seen, out = set(), []
+        try:
+            _, total, complete, ignored = self._list_pages(days, per_page, max_pages, seen, out,
+                                                           {self.c.media_group_key: group}, group)
+        except SessionExpired:
+            raise
+        if ignored:
+            return [], None, False
+        return out, total, complete
     def day_shows(self, d1, d2=None):
         """The shows Blaze lists for a date range (the call the rundown panel makes). dates are sent as DD/MM/YY. -> [{id, title, start, slugs, master}]"""
         f = json.dumps({"fromDate": d1.strftime("%d/%m/%y"), "toDate": (d2 or d1).strftime("%d/%m/%y")}, separators=(",", ":"))

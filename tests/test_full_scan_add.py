@@ -17,6 +17,14 @@ def test_checkbox_is_off_by_default_and_the_scan_is_read_only():
     assert "def a_sup_find" in API and "len(text) < 3" in API and "def sup_list" in POLL and "return super().sup_list(j)" in POLL
     assert ".attach(" not in POLL and "post(" not in API.replace("sup_post", ""), "the scan itself never writes to Blaze"
 
+def test_archive_select_tab_uses_promos_archive_and_500_per_page():
+    assert 'id="archivebox"' in PAGE and "Archive Select" in PAGE
+    assert 'id="archive-search"' in PAGE and '500 per page' in PAGE
+    assert '"/api/support/archive"' in PAGE
+    assert 'full_scan:true,media_id:m.media_id,media_title:m.name' in PAGE
+    assert 'def a_sup_archive' in API and '"__ARCHIVE_PROMOS__"' in API
+    assert 'archive_pages(days, group, per_page=500, max_pages=100)' in POLL
+
 def _story(tmp_path):
     s, f, p, e = dry(tmp_path); f.slugs = f.slugs + [slug(724921, "AUTO ID 05", 14, 20)]; p.cycle()
     return s, f, p, [x for x in clips(s) if x["blaze_story_id"] == "724921"][0]["display_id"]
