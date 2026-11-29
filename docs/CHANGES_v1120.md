@@ -7,12 +7,12 @@ It is worked out on the server for every setting (it used to need `VERSION_SUFFI
 ## 2. The plain (base) clip takes a label too
 `221126_ELECTION (byte).mxf`, `(minibyte)`, `(tag)` and `(del)` now match and attach exactly like `221126_ELECTION.mxf`, the same way `_V01 (byte)` / `_U01 (tag)` already did. Watcher, poller, clip list read from Blaze, Name coach and chat all ignore the label.
 To keep the working flow safe the rule is narrow:
-* only one of these words **inside brackets at the very end** of the plain name counts (`(byte)`, `(minibyte)` or `(mini byte)`, `(tag)`, `(del)`; capitals do not matter, several in a row are fine);
-* a story called BYTE, TAG or DEL (`221126_MODI_BYTE`, `221126_FIRE_TAG`), a copy number (`221126_FIRE (2)`, `221126_FIRE_2`) and any other bracket text are not labels and are left exactly as before;
+* **any non-empty text inside brackets at the very end** of the plain name counts (`(Archive)`, `(DELETE)`, `(byte)`, `(tag)`, etc.; capitals do not matter, several in a row are fine);
+* a story called BYTE, TAG or DEL (`221126_MODI_BYTE`, `221126_FIRE_TAG`) or an underscore copy suffix (`221126_FIRE_2`) is not a bracketed label;
 * a label in the middle of a plain name (`221126_FIRE (byte)_V01`) is not read; put it at the end;
 * off when `VERSION_SUFFIX=off`, like the labels after a version.
 Nothing is stored for the label.
-Behind a version (`_V01`, `_U01`, `_V01_U01`) nothing changed and brackets are NOT required: any text in brackets is a label (`_V01 (del)`), and so are the plain words byte, minibyte and tag at the very end, separated by a space, `_` or `-` (`_V01 byte`, `_V01_byte`, `_V01-minibyte`, `_U01_tag`). Two limits: `del` is a label only in brackets (`_V01 (del)`, not `_V01_del`), and a plain word in the middle (`_V01_byte_U01`) is not read: use brackets there (`_V01 (byte)_U01`). On the plain clip brackets ARE required, because `_BYTE` / `_TAG` / `_DEL` can be part of a story name.
+Behind a version (`_V01`, `_U01`, `_V01_U01`) brackets are already general: any text inside brackets is a label (`_V01 (del)`, `_V01 (Archive)`). Plain words byte, minibyte and tag can also appear at the very end separated by a space, `_` or `-` (`_V01 byte`, `_V01_byte`, `_V01-minibyte`, `_U01_tag`). A plain word in the middle (`_V01_byte_U01`) is not read; use brackets there (`_V01 (byte)_U01`). On the plain clip brackets are required, because `_BYTE` / `_TAG` / `_DEL` can be part of a story name.
 
 ## 3. Chat: the label of each clip is shown
 In the Clip assistant, the "In the story now" list, the Update picker ("Added clip V01 — 221126_ELECTION_V01 (minibyte)"), the Update help text and the "system has seen" check now show the (byte) / (minibyte) / (tag) / (del) label of every clip that has one, so V01 and V02 can be told apart. A clip with no label shows none; nothing is guessed.

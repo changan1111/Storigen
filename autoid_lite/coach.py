@@ -14,8 +14,8 @@ LAB_PAREN = re.compile(r"(_[UVuv]\d+)[ _\-]*\(([^()]*)\)", re.I)                
 LAB_WORD = re.compile(r"(_[UVuv]\d+)[ _\-]+(mini[ _\-]?byte|byte|tag)$", re.I)
 
 
-BASE_LAB = re.compile(r"(?:[ _\-]*\(\s*(?:mini[ _\-]?byte|byte|tag|del)\s*\))+\s*$", re.I)      # v11.2.0: 111126_FIRE (byte) / (minibyte) / (tag) / (del) on the plain clip (same rule as ids.BASE_LABEL)
-BASE_WORD = re.compile(r"\(\s*(mini[ _\-]?byte|byte|tag|del)\s*\)", re.I)
+BASE_LAB = re.compile(r"(?:[ _\-]*\(\s*[^()]+\s*\))+\s*$")      # v11.2.0+: any non-empty bracketed label on the plain clip
+BASE_WORD = re.compile(r"\(\s*([^()]+?)\s*\)")
 
 
 def _norm(s): return re.sub(r"[^A-Z0-9]+", "_", (s or "").upper()).strip("_")

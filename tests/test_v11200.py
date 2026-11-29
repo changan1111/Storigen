@@ -19,12 +19,13 @@ def on(monkeypatch): monkeypatch.setenv("VERSION_SUFFIX", "on")
 
 # ---------------------------------------------------------------- 2) the base clip takes a label
 @pytest.mark.parametrize("raw", ["221126_ELECTION (byte)", "221126_ELECTION (BYTE)", "221126_ELECTION  (tag)", "221126_ELECTION (del)", "221126_ELECTION (minibyte)", "221126_ELECTION (mini byte)",
-                                 "221126_ELECTION_(byte)", "221126_ELECTION (byte) (tag)"])
+                                 "221126_ELECTION_(byte)", "221126_ELECTION (byte) (tag)", "221126_ELECTION (Archive)", "221126_ELECTION (DELETE)",
+                                 "221126_ELECTION (2)"])
 def test_a_bracketed_label_at_the_end_of_the_plain_clip_is_dropped(raw): assert ids.strip_label(raw) == "221126_ELECTION"
 
 
-@pytest.mark.parametrize("raw", ["221126_MODI_BYTE", "221126_FIRE_TAG", "221126_FIRE_DEL", "221126_FIRE BYTE", "221126_FIRE (2)", "221126_FIRE_2", "221126_FIRE (byte) NEWS", "221126_FIRE (del)_V01 x", "221126_FIRE (hello)"])
-def test_story_words_copy_numbers_and_other_brackets_are_left_alone(raw): assert ids.strip_label(raw) == raw
+@pytest.mark.parametrize("raw", ["221126_MODI_BYTE", "221126_FIRE_TAG", "221126_FIRE_DEL", "221126_FIRE BYTE", "221126_FIRE_2", "221126_FIRE (byte) NEWS", "221126_FIRE (del)_V01 x"])
+def test_story_words_copy_suffixes_and_text_after_brackets_are_left_alone(raw): assert ids.strip_label(raw) == raw
 
 
 def test_the_labels_after_a_version_work_as_before():
@@ -48,13 +49,14 @@ def test_nothing_changes_when_the_switch_is_off(monkeypatch):
 
 def test_label_of():
     assert ids.label_of("221126_ELECTION (byte)") == "byte" and ids.label_of("221126_ELECTION (Mini Byte)") == "minibyte" and ids.label_of("221126_ELECTION (del)") == "del"
+    assert ids.label_of("221126_ELECTION (Archive)") == "archive" and ids.label_of("221126_ELECTION (DELETE)") == "delete"
     assert ids.label_of("221126_FIRE_V01 (tag)") == "tag" and ids.label_of("221126_FIRE_V01_U01 (byte)") == "byte" and ids.label_of("221126_FIRE_V01 byte") == "byte"
-    assert ids.label_of("221126_ELECTION") == "" and ids.label_of("221126_MODI_BYTE") == "" and ids.label_of("221126_FIRE (2)") == ""
+    assert ids.label_of("221126_ELECTION") == "" and ids.label_of("221126_MODI_BYTE") == "" and ids.label_of("221126_FIRE (2)") == "2"
 
 
 def test_matching_keys_ignore_the_label_of_the_plain_clip():
     plain = keys.media_key("221126_ELECTION.mxf"); assert plain == ("221126_ELECTION", 1)
-    for lab in ("byte", "minibyte", "tag", "del"): assert keys.media_key("221126_ELECTION (%s).mxf" % lab) == plain
+    for lab in ("byte", "minibyte", "tag", "del", "Archive", "DELETE", "2"): assert keys.media_key("221126_ELECTION (%s).mxf" % lab) == plain
     assert keys.name_key("221126_ELECTION (byte)") == plain and keys.ver_split("221126_ELECTION (byte)") == ("221126_ELECTION", 1)
     assert keys.media_key("221126_MODI_BYTE.mxf") == ("221126_MODI_BYTE", 1), "a story called MODI BYTE keeps its own name"
     assert parse_clip_name("221126_ELECTION (tag).mxf") == ("221126_ELECTION", 1)
@@ -70,8 +72,8 @@ def test_the_poller_finds_a_labelled_plain_file_for_the_plain_clip():
 def test_watcher_parse_name():
     import autoid_lite.watcher as w; importlib.reload(w)
     plain = w.parse_name("221126_ELECTION.mxf"); assert plain == ("NAME", "221126_ELECTION", 1, None)
-    for lab in ("byte", "minibyte", "tag", "del"): assert w.parse_name("221126_ELECTION (%s).mxf" % lab) == plain
-    assert w.parse_name("221126_MODI_BYTE.mxf") == ("NAME", "221126_MODI_BYTE", 1, None) and w.parse_name("221126_FIRE (2).mxf") == ("NAME", "221126_FIRE_2", 1, None)
+    for lab in ("byte", "minibyte", "tag", "del", "Archive", "DELETE", "2"): assert w.parse_name("221126_ELECTION (%s).mxf" % lab) == plain
+    assert w.parse_name("221126_MODI_BYTE.mxf") == ("NAME", "221126_MODI_BYTE", 1, None) and w.parse_name("221126_FIRE (2).mxf") == ("NAME", "221126_FIRE", 1, None)
     assert w.parse_name("221126_FIRE_V01 (byte).mxf") == ("NAME", "221126_FIRE_V01", 2001, None)
 
 

@@ -51,7 +51,7 @@ def _stem(name): return re.sub(r"\.[A-Za-z0-9]{2,4}$", "", re.split(r"[\\/]", (n
 
 
 def clip_labels(rows, bclips, files):
-    """v11.2.0, pure (tested on its own). The label each clip carries in its file name: 111126_FIRE_V01 (byte), 111126_FIRE (tag) ... -> {norm_name(clip name): 'byte' | 'minibyte' | 'tag' | 'del' | the text in brackets}.
+    """v11.2.0+, pure (tested on its own). The label each clip carries in its file name: 111126_FIRE_V01 (byte), 111126_FIRE (Archive) ... -> {norm_name(clip name): text in brackets}.
     The label is only ever in the file name as the editor typed it, never in the registry, so it is read back from the two places that still hold that name: the file names the watcher saw
     (files: [{clip_id, name}], oldest first) and Blaze's own clip titles (bclips: [{title}]; what is really in the story, so it has the last word: a clip that Blaze holds WITHOUT a label shows none).
     A clip with no label simply has no entry. Nothing is guessed and nothing is stored. With VERSION_SUFFIX=off the labels are not read at all (the matching ignores them too)."""
