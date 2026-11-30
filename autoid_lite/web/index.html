@@ -422,7 +422,7 @@ body.rsz,body.rsz *{user-select:none!important}
   <div class="fc"><label class="mut"><input type="checkbox" id="fnote"> notify me (sound + desktop notification) when a clip becomes ready</label></div>
   <div id="fsum" class="mut"></div><div id="flist"></div></aside><div id="toasts" aria-live="polite"></div>
 <div id="supbox" class="hide"><h2>Quick Support</h2><div class="notice sup-note" role="note"><strong>For exceptions only.</strong> Clips are attached automatically as soon as their file reaches Nitro, so please use these buttons only when something really needs fixing.</div><div class="acts sup-acts"><button type="button" class="ok" id="supadd">Add media</button><button type="button" id="supdel" title="Takes one clip out of a story in Blaze. The file itself stays in Nitro.">Delete media</button></div><div id="supform" class="hide"></div><h3>Queue and results</h3><div class="mut" id="supqn"></div><div id="supq"></div></div>
-<div id="archivebox" class="hide"><h2>Archive Select</h2><div class="mut">The PROMOS archive is loaded here automatically. Search with any words of the clip name, in any order, to narrow the list (matches are highlighted), press Attach on a clip, then choose the date, bulletin and story in the window that opens.</div><div class="fc"><input type="search" id="archive-search" placeholder="Search clip name or MOS clip ID" aria-label="Search archive"><span class="mut" id="archive-count"></span></div><div class="acts"><button type="button" id="archive-load">Refresh archive</button><button type="button" id="archive-win">Open in new window</button></div><div id="archive-list" aria-live="polite"></div></div>
+<div id="archivebox" class="hide"><h2>Archive Select</h2><div class="mut">The PROMOS archive is loaded here automatically. Search with any words of the clip name, in any order, to narrow the list (matches are highlighted), press Attach on a clip, then choose the date, bulletin and story in the window that opens.</div><div class="fc"><input type="search" id="archive-search" placeholder="Search clip name or MOS clip ID" aria-label="Search archive"><span class="mut" id="archive-count"></span></div><div class="acts"><button type="button" id="archive-load">Refresh archive</button></div><div id="archive-list" aria-live="polite"></div></div>
 <div id="missbox" class="hide"><div class="eh"><h2>Missing-clip board</h2><label class="mut"><input type="checkbox" id="missaired"> also show bulletins that have already aired</label><span class="mut" id="missum"></span></div><div class="notice sup-note" role="note">Stories that have <strong>no clip attached yet</strong>, soonest bulletin first. A bulletin that starts in less than <strong id="missmin">20</strong> minutes turns <strong>red</strong>. <strong>Add media</strong> is one click away on every row. An admin can change the limit or switch this board off under Users &gt; Features.</div><div id="misslist"></div></div><div id="smokebox" class="hide"><h2>Bulletin smoke test</h2><div class="mut">Pick a bulletin and press <strong>Quick test</strong>: it counts the stories that have a clip attached and lists the ones that do not. It reads Storigen's own record (kept up to date by the Blaze poller) and sends nothing to Blaze.</div><div class="smk-pick"><select id="smokesel" aria-label="Bulletin"></select><button type="button" class="ok" id="smokego">Quick test</button></div><div id="smokeres" aria-live="polite"></div></div>
 <div id="insbox" class="hide"></div>
 <div id="deskbox" class="hide"><div class="eh"><h2>Recent activity</h2><label class="mut">Show the last <select id="evh" aria-label="Time window"><option value="1">1 hour</option><option value="2">2 hours</option><option value="4">4 hours</option></select></label><span class="mut" id="evn"></span></div><table id="ev"></table></div>
@@ -467,8 +467,8 @@ function setShow(v){showf=v;lsSet("autoid_show",v)}
 function setUser(v){userf=v;lsSet("autoid_user",v)}
 function setEditor(v){editf=v;lsSet("autoid_editor",v)}
 let createdf=lsGet("autoid_created")||"";function setCreated(v){createdf=v;lsSet("autoid_created",v)}
-const ARCH_ONLY=new URLSearchParams(location.search).get("view")==="archive";if(ARCH_ONLY)document.body.classList.add("archonly");
-let pgTab=ARCH_ONLY?"archive":["rundown","feed","activity","users","support","archive","missing","smoke","insights"].includes(lsGet("autoid_tab"))?lsGet("autoid_tab"):"rundown",evHours=[1,2,4].includes(Number(lsGet("autoid_evh")))?Number(lsGet("autoid_evh")):1;
+const ARCH_ONLY=new URLSearchParams(location.search).get("view")==="archive";if(ARCH_ONLY){document.body.classList.add("archonly");document.title="Storigen · Archive"}
+let pgTab=ARCH_ONLY?"archive":["rundown","feed","activity","users","support","missing","smoke","insights"].includes(lsGet("autoid_tab"))?lsGet("autoid_tab"):"rundown",evHours=[1,2,4].includes(Number(lsGet("autoid_evh")))?Number(lsGet("autoid_evh")):1;
 function syncTab(){      // v10.9.5: show the one tab that is chosen; a tab the person may not use falls back to the Rundown
   if(me&&cfg.support!==false&&can("view"))archiveNav();
   if(me&&!(pgTab==="rundown"||pgTab==="feed"||(pgTab==="activity"&&can("events"))||(pgTab==="users"&&can("users"))||(pgTab==="support"&&cfg.support!==false)||(pgTab==="archive"&&cfg.support!==false&&can("view"))||pgTab==="insights"||(pgTab==="missing"&&featOf("missing_board").on)||(pgTab==="smoke"&&featOf("smoke_test").on))){pgTab="rundown";lsSet("autoid_tab",pgTab)}
@@ -476,7 +476,7 @@ function syncTab(){      // v10.9.5: show the one tab that is chosen; a tab the 
   for(const b of document.querySelectorAll("#nav [data-tab]")){const on=b.dataset.tab===pgTab;toggleCls(b,"on",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")}
   const ev=$("#navev"),us=$("#navus");if(me){ev.style.display=can("events")?"":"none";us.style.display=can("users")?"":"none";$("#navsup").style.display=cfg.support===false?"none":"";$("#navmiss").style.display=featOf("missing_board").on?"":"none";$("#navsmoke").style.display=featOf("smoke_test").on?"":"none"}
   if(me){if(pgTab==="feed"){if(feed.mode!=="tab")feedMode("tab");if(!feed.open)openFeed()}else if(feed.open&&feed.mode==="tab")closeFeed()}}
-function setTab(t){pgTab=t;lsSet("autoid_tab",t);syncTab();loadTab().catch(()=>{});window.scrollTo(0,0)}
+function setTab(t){if(t==="archive"&&!ARCH_ONLY){window.open(location.pathname+"?view=archive","_blank","noopener");return}pgTab=t;if(!ARCH_ONLY)lsSet("autoid_tab",t);syncTab();loadTab().catch(()=>{});window.scrollTo(0,0)}
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 // ---- refresh without disturbing the page (v10.1.1): a part of the page is touched only when the data behind it changed, so an element
 // you are inspecting, a text you selected or an open drop-down is not thrown away by the 5 s refresh. "Pause refresh" (or P) stops it altogether.
@@ -923,7 +923,10 @@ function supPicker(ph,onPick){const w=el("div","spk"),inp=el("input");inp.type="
     if(!n)ul.append(el("div","mut sp0",items.length?"No match":"Nothing to choose from yet"));else if(more)ul.append(el("div","mut sp0","More files match: type to narrow the list"))};
   inp.oninput=draw;draw();return{el:w,set(a){items=a;cur=null;draw()},get value(){return cur},reset(){cur=null;inp.value="";draw()}}}
 const ARCHIVE={init:false,media:[],page:1,busy:false,loaded:false,failed:false,partial:false,days:"",at:"",lastDay:""};
-function archiveNav(){const nav=$("#nav");if(!nav||$("#navarchive"))return;const b=document.createElement("button");b.id="navarchive";b.type="button";b.dataset.tab="archive";b.textContent="Archive Select";b.onclick=()=>setTab("archive");nav.append(b)}
+function archiveNav(){const nav=$("#nav");if(!nav||$("#navarchive"))return;      // opens in its OWN browser tab (like Reports), so the Story page stays as it is and you switch between the two tabs
+  const a=document.createElement("a");a.id="navarchive";a.href=location.pathname+"?view=archive";a.target="_blank";a.rel="noopener";a.title="Archive Select: opens in a new tab";
+  a.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg><span class="lb">Archive</span>';
+  const rep=$("#rep");rep?nav.insertBefore(a,rep):nav.append(a)}
 async function archiveInit(){
   archiveNav();
   if(ARCHIVE.loaded||ARCHIVE.busy||ARCHIVE.failed)return;      // the page refreshes every few seconds: the archive is loaded once when the tab opens, again only on Refresh
@@ -966,6 +969,22 @@ function archiveAttach(m){      // the editor chooses the date, the bulletin and
     catch(e){go.disabled=false;if(e.message!=="login")fail(e.message)}};
   loadBul();day.focus();
 }
+function archivePlay(m){      // Play preview of an archived clip in a small window; closing it drops the stream so the server stops ffmpeg at once
+  const ov=el("div");ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:80";
+  const bx=el("div");bx.style.cssText="background:var(--card);color:var(--fg);width:min(760px,94vw);margin:16px;padding:16px;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.45)";bx.setAttribute("role","dialog");bx.setAttribute("aria-modal","true");
+  const msg=el("div","hint","Preparing the preview… it starts in a few seconds. Nothing is saved."),v=document.createElement("video"),row=el("div","acts"),att=el("button","ok","Attach"),cl=el("button",null,"Close");
+  v.controls=true;v.autoplay=true;v.playsInline=true;v.style.cssText="width:100%;border-radius:10px;background:#000;margin-top:.4rem";att.type=cl.type="button";row.append(att,cl);
+  bx.append(el("h2",null,"Play: "+m.name),el("div","mut","MOS clip ID: "+m.media_id),msg,v,row);ov.append(bx);document.body.append(ov);
+  const url="/api/archive/preview?name="+encodeURIComponent(m.name||"")+"&id="+encodeURIComponent(m.media_id||"");
+  const close=()=>{try{v.pause();v.removeAttribute("src");v.load()}catch(e){}ov.remove();document.removeEventListener("keydown",esc)},esc=e=>{if(e.key==="Escape")close()};
+  v.onplaying=()=>{msg.className="hint";msg.textContent="Playing a low-resolution preview of "+m.name};
+  v.onerror=async()=>{msg.className="err";msg.textContent="The preview could not be played. Checking why…";v.removeAttribute("src");v.load();await new Promise(r=>setTimeout(r,700));
+    try{const ac=new AbortController(),r=await fetch(url,{signal:ac.signal});if(r.ok){ac.abort();msg.textContent="The server found the file but ffmpeg could not convert it (it may still be copying). Try again in a minute."}
+      else{let d="";try{d=(await r.json()).detail||""}catch(e){}msg.textContent="The preview could not be played: "+(d||("the server answered "+r.status))+(r.status===429?" Try again in a moment.":"")}}
+    catch(e){msg.textContent="The preview could not be played: the server could not be reached. Try again."}};
+  cl.onclick=close;ov.onclick=e=>{if(e.target===ov)close()};document.addEventListener("keydown",esc);att.onclick=()=>{close();archiveAttach(m)};
+  v.src=url;cl.focus();
+}
 function archiveRender(){
   const box=$("#archive-list"),q=$("#archive-search").value.trim().toLowerCase();box.replaceChildren();
   const words=[...new Set(q.split(/[\s_\-.,;:/\\]+/).filter(Boolean))];      // loose search: every typed word must appear in the clip name or MOS ID, in any order, even inside a longer word
@@ -982,15 +1001,14 @@ function archiveRender(){
   for(const m of rows){const r=el("tr");
     const tn=el("td"),ti=el("td");tn.append(hl(m.name));ti.append(hl(m.media_id));
     r.append(tn,ti,el("td",null,m.group||"-"),el("td",null,m.found_at?new Date(m.found_at).toLocaleString():"-"));
-    const td=el("td"),go=el("button","ok","Attach");go.type="button";
-    go.onclick=()=>archiveAttach(m);td.append(go);r.append(td);t.append(r)}
+    const td=el("td"),go=el("button","ok","Attach"),pl=el("button",null,"▶ Play");go.type=pl.type="button";
+    go.onclick=()=>archiveAttach(m);pl.onclick=()=>archivePlay(m);pl.title="Plays a low-resolution preview of this clip (found on Nitro by its name). Nothing is saved.";td.append(pl," ",go);r.append(td);t.append(r)}
   box.append(t);
   if(matches.length){const nav=el("div","acts"),first=el("button",null,"First"),prev=el("button",null,"Previous"),next=el("button",null,"Next"),last=el("button",null,"Last");first.type=prev.type=next.type=last.type="button";first.disabled=prev.disabled=ARCHIVE.page<=1;next.disabled=last.disabled=ARCHIVE.page>=pages;first.onclick=()=>{ARCHIVE.page=1;archiveRender()};prev.onclick=()=>{ARCHIVE.page--;archiveRender()};next.onclick=()=>{ARCHIVE.page++;archiveRender()};last.onclick=()=>{ARCHIVE.page=pages;archiveRender()};nav.append(first,prev,el("span","mut","Page "+ARCHIVE.page+" / "+pages),next,last);box.append(nav)}
   else box.append(el("div","mut","No archive clips match this search."));
 }
 $("#archive-search").oninput=()=>{ARCHIVE.page=1;archiveRender()};
 $("#archive-load").onclick=()=>archiveLoad(true);
-$("#archive-win").onclick=()=>window.open(location.pathname+"?view=archive","storigen_archive");
 async function supFind(rundown,story,name){return (await post("/api/support/find",{rundown,story,name})).id}      // v11.1.0 Full scan: a read-only search of all Blaze media
 function supShow(){supBuild();supRenderQueue()}
 function supBuild(){}      // the form is built when a button is pressed; the queue table is drawn by supRenderQueue

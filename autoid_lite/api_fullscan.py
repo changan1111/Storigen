@@ -8,12 +8,28 @@ import time
 from .api_support import NAME_MAX, TITLE_MAX, PICK_SECS, LIST_SECS, iso_in, sup_text
 from .blaze.keys import media_key
 from .common import HttpError, opt
+from . import preview
 from .db import now_iso
 
 ARCHIVE_CACHE_MIN = 30      # a finished archive scan is reused for this many minutes
 
 
 class FullScanMixin:
+    def a_archive_preview(self, r):
+        """Play preview of an Archive Select clip. An archived clip belongs to no story, so its file is looked for on Nitro by the clip's NAME (then by its MOS clip ID), over the
+        last BLAZE_ARCHIVE_DAYS day folders, every time it is asked for. Nothing is stored. Streamed exactly like every other preview."""
+        import os
+        name, mid = str(r.q.get("name") or "").strip(), str(r.q.get("id") or "").strip()
+        if not name and not mid: raise HttpError(400, "the clip name is needed")
+        try: back = int(os.getenv("BLAZE_ARCHIVE_DAYS", "365") or 365)
+        except ValueError: back = 365
+        path, where = None, ""
+        for t in [x for x in (name, mid) if x]:
+            path, where = preview.find_nitro_file(t, back=back, ahead=1)
+            if path: break
+        if not path: raise HttpError(404, "No file named %s was found in the Nitro ONAIR folder (looked in: %s). It may have been removed from Nitro, or it has another name there." % (name or mid, where))
+        return preview.open_stream(path)
+
     def a_sup_archive(self, r):
         """Queue a read-only scan of the whole archive group (PROMOS) for BLAZE_ARCHIVE_DAYS days. It belongs to no story: the editor chooses date, bulletin and story only when attaching.
         A finished scan newer than ARCHIVE_CACHE_MIN minutes is reused, so opening the tab is instant; {"refresh": true} (the Refresh button) always scans again."""

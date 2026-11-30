@@ -29,7 +29,7 @@ def check_path(p):
     if not os.path.isfile(real): raise HttpError(404, "The file is not reachable now (Nitro folder not mounted, or the file was moved)")
     return real
 
-def find_nitro_file(title):
+def find_nitro_file(title, back=None, ahead=None):
     """v10.18.0: look for the Nitro file of a clip that Storigen did not make (added with + / Add media, or by hand), by its NAME. -> (path or None, text saying where it looked).
     Looked up fresh on every Play, remembered nowhere. It uses the settings the watcher uses: NITRO_DIR, NITRO_DATE_PATH (the day folders: today, and NITRO_SCAN_DAYS_BACK / _AHEAD around it),
     NITRO_EXTS and NITRO_SCAN_DEPTH. Spaces, dashes, underscores and capitals do not matter in the name (the same rule the whole tool uses). The newest file wins if there are several."""
@@ -39,6 +39,8 @@ def find_nitro_file(title):
     exts = tuple(e.strip().lower() for e in os.getenv("NITRO_EXTS", ".mxf").split(",") if e.strip()) or (".mxf",)
     try: depth, back, ahead = int(os.getenv("NITRO_SCAN_DEPTH", "3") or 3), int(os.getenv("NITRO_SCAN_DAYS_BACK", "1") or 1), int(os.getenv("NITRO_SCAN_DAYS_AHEAD", "1") or 1)
     except ValueError: depth, back, ahead = 3, 1, 1
+    if back is not None: back = max(0, int(back))                               # Archive Play: look further back than the normal scan window
+    if ahead is not None: ahead = max(0, int(ahead))
     pats = [x.strip() for x in os.getenv("NITRO_DATE_PATH", "").split("|") if x.strip()]
     want = norm_name(re.sub(r"\.[A-Za-z0-9]{2,4}$", "", (title or "").strip()))
     if not want: return None, "nothing (the clip has no usable name)"
