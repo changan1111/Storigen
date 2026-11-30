@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS support_jobs(id INTEGER PRIMARY KEY, kind TEXT NOT NU
 CREATE INDEX IF NOT EXISTS idx_support_open ON support_jobs(state, kind);
 CREATE TABLE IF NOT EXISTS story_blaze_clips(blaze_story_id TEXT PRIMARY KEY, clips TEXT NOT NULL, seen_at TEXT);      -- v10.17.0: the FULL clip list of a story as the poller last read it from Blaze (so clips added by hand show on the dashboard and the chat sees them)
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT, updated_by TEXT);      -- v10.15.0: switches an admin changes on the page (Users > Features); no env file involved
+CREATE TABLE IF NOT EXISTS archive_pins(media_id TEXT PRIMARY KEY, name TEXT NOT NULL, group_name TEXT, pinned_by TEXT, pinned_at TEXT);      -- v11.2.0: Archive > Frequently used clips (pinned from Full clips). Kept in the database, not the browser, so clearing the browser cache loses nothing
 CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT, 'events is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT, 'events is append-only'); END;
 """

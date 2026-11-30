@@ -30,6 +30,26 @@ class FullScanMixin:
         if not path: raise HttpError(404, "No file named %s was found in the Nitro ONAIR folder (looked in: %s). It may have been removed from Nitro, or it has another name there." % (name or mid, where))
         return preview.open_stream(path)
 
+    def a_archive_pins(self, r):
+        """Frequently used archive clips (shared by every editor). Stored in the database, so they survive a cleared browser cache."""
+        with self.db.tx() as cur:
+            rows = cur.q("SELECT media_id, name, group_name, pinned_by, pinned_at FROM archive_pins ORDER BY name COLLATE NOCASE")
+        return {"pins": rows}
+
+    def a_archive_pin(self, r):
+        """Pin (pinned=true) or unpin (pinned=false) one archive clip by its MOS clip ID."""
+        b = r.body; mid = str(b.get("media_id") or "").strip(); name = str(b.get("name") or "").strip()[:300]
+        if not re.fullmatch(r"\d{1,18}", mid): raise HttpError(400, "a valid MOS clip ID is needed")
+        pinned = b.get("pinned") is True
+        with self.db.tx() as cur:
+            if pinned:
+                if not name: raise HttpError(400, "the clip name is needed")
+                cur.x("INSERT INTO archive_pins(media_id,name,group_name,pinned_by,pinned_at) VALUES(?,?,?,?,?) ON CONFLICT(media_id) DO UPDATE SET name=excluded.name, group_name=excluded.group_name",
+                      (mid, name, str(b.get("group") or "")[:100], r.user["username"], now_iso()))
+            else: cur.x("DELETE FROM archive_pins WHERE media_id=?", (mid,))
+            self.log(cur, r.user["username"], "ARCHIVE_PIN" if pinned else "ARCHIVE_UNPIN", {"media_id": mid, "name": name})
+        return {"ok": True, "pinned": pinned}
+
     def a_sup_archive(self, r):
         """Queue a read-only scan of the whole archive group (PROMOS) for BLAZE_ARCHIVE_DAYS days. It belongs to no story: the editor chooses date, bulletin and story only when attaching.
         A finished scan newer than ARCHIVE_CACHE_MIN minutes is reused, so opening the tab is instant; {"refresh": true} (the Refresh button) always scans again."""
