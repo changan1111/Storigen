@@ -4,25 +4,31 @@ Nothing here writes to Blaze. A scan is a read-only LIST request that carries th
 (same Yes first, same poller rules, same read-back). It sits in its own mixin (before SupportMixin) so that api_support.py, the Quick Support source, stays exactly as it was."""
 from __future__ import annotations
 import re
+import time
 from .api_support import NAME_MAX, TITLE_MAX, PICK_SECS, LIST_SECS, iso_in, sup_text
 from .blaze.keys import media_key
 from .common import HttpError, opt
 from .db import now_iso
 
+ARCHIVE_CACHE_MIN = 30      # a finished archive scan is reused for this many minutes
+
 
 class FullScanMixin:
     def a_sup_archive(self, r):
-        """Queue a read-only media archive scan for one exact bulletin/story pair."""
+        """Queue a read-only scan of the whole archive group (PROMOS) for BLAZE_ARCHIVE_DAYS days. It belongs to no story: the editor chooses date, bulletin and story only when attaching.
+        A finished scan newer than ARCHIVE_CACHE_MIN minutes is reused, so opening the tab is instant; {"refresh": true} (the Refresh button) always scans again."""
         self.sup_on()
-        b = r.body
+        refresh = r.body.get("refresh") is True; sid, rid = "archive:all", "archive"
         with self.db.tx() as cur:
-            st = self.sup_story(cur, opt(b.get("rundown")), opt(b.get("story"))); self.sup_expire(cur)
-            sid = "archive:" + st["blaze_story_id"]
-            old = cur.one("SELECT id FROM support_jobs WHERE kind='LIST' AND state IN ('QUEUED','WORKING') AND blaze_story_id=? AND blaze_rundown_id=? AND media_name=? ORDER BY id DESC LIMIT 1",
-                           (sid, st["blaze_rundown_id"], "__ARCHIVE_PROMOS__"))
+            self.sup_expire(cur)
+            old = cur.one("SELECT id FROM support_jobs WHERE kind='LIST' AND state IN ('QUEUED','WORKING') AND blaze_story_id=? AND blaze_rundown_id=? AND media_name=? ORDER BY id DESC LIMIT 1", (sid, rid, "__ARCHIVE_PROMOS__"))
             if old: return {"id": old["id"]}
+            if not refresh:
+                since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - ARCHIVE_CACHE_MIN * 60))
+                fresh = cur.one("SELECT id FROM support_jobs WHERE kind='LIST' AND state='DONE' AND blaze_story_id=? AND blaze_rundown_id=? AND media_name=? AND COALESCE(updated_at,'')>=? ORDER BY id DESC LIMIT 1", (sid, rid, "__ARCHIVE_PROMOS__", since))
+                if fresh: return {"id": fresh["id"], "cached": True}
             jid = cur.insert("""INSERT INTO support_jobs(kind,state,by_user,created_at,updated_at,expires_at,blaze_rundown_id,rundown,blaze_story_id,story,media_name) VALUES('LIST','QUEUED',?,?,?,?,?,?,?,?,?)""",
-                             (r.user["username"], now_iso(), now_iso(), iso_in(LIST_SECS), st["blaze_rundown_id"], st["rundown"], sid, self.sup_title(st), "__ARCHIVE_PROMOS__"))
+                             (r.user["username"], now_iso(), now_iso(), iso_in(LIST_SECS), rid, "Archive", sid, "Archive", "__ARCHIVE_PROMOS__"))
             return {"id": jid}
 
     def a_sup_find(self, r):
@@ -44,7 +50,8 @@ class FullScanMixin:
         self.sup_on()
         if b.get("confirm") is not True: raise HttpError(400, "confirmation missing: the editor must answer Yes")
         mid = opt(b.get("media_id")); title = re.sub(r"\.[A-Za-z0-9]{2,4}$", "", sup_text(b.get("media_title"), "the clip title", TITLE_MAX))
-        if not mid or not re.fullmatch(r"\d{1,18}", str(mid)) or not title or not media_key(title): raise HttpError(400, "pick one file from the Full scan list")
+        archive = b.get("archive") is True        # Archive Select (PROMOS ...): the file is chosen by its exact MOS id, so its name need not look like DDMMYY_STORY_NAME
+        if not mid or not re.fullmatch(r"\d{1,18}", str(mid)) or not title or not (archive or media_key(title)): raise HttpError(400, "pick one file from the Full scan list")
         with self.db.tx() as cur:
             st = self.sup_story(cur, opt(b.get("rundown")), opt(b.get("story"))); self.sup_expire(cur)
             for x in cur.q("SELECT id, media_id FROM support_jobs WHERE kind='ADD' AND state IN ('QUEUED','WORKING') AND blaze_story_id=?", (st["blaze_story_id"],)):

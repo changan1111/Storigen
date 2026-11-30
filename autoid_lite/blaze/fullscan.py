@@ -44,4 +44,13 @@ class FullScanMixin:
         from .keys import judge
         text = re.sub(r"\.[A-Za-z0-9]{2,4}$", "", (j.get("media_name") or "").strip()); mid = str(j["media_id"])
         ms, _ = self.rt(lambda: self.b.media_search(text, getattr(self.c, "fullscan_days", getattr(self.c, "days", 2)), 100))
-        return judge([x for x in ms if str(x.get("id")) == mid][:1], self.c.settle)
+        hits = [x for x in ms if str(x.get("id")) == mid][:1]
+        if not hits:                                                                    # Archive Select: the same EXACT id, searched in the archive group over BLAZE_ARCHIVE_DAYS
+            try:
+                ms = self.rt(lambda: self.b.group_search(text, getattr(self.c, "archive_days", 365), getattr(self.c, "archive_group", "PROMOS"), 100))
+                hits = [x for x in ms if str(x.get("id")) == mid][:1]
+            except Exception as e:
+                from .errors import SessionExpired
+                if isinstance(e, SessionExpired): raise
+                hits = []                                                               # this extra look-up never turns a normal "missing" into an error
+        return judge(hits, self.c.settle)

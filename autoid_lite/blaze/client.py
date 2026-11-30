@@ -189,6 +189,13 @@ class Blaze:
                 if m.get("id") not in seen: seen.add(m.get("id")); out.append(m)
             tot += gt if isinstance(gt, int) else len(gm)
         return out, (tot if out else total)
+    def group_search(self, text, days, group, per_page=100):
+        """Archive Select attach: find files by title text inside ONE media group (e.g. PROMOS) over `days` days. -> list of medias. Read only."""
+        today = dt.date.today(); f = lambda d: d.strftime("%d/%m/%Y")
+        flt = json.dumps({"title": text, "mosId": "QuickEdge", self.c.media_group_key: group, "fromDate": f(today - dt.timedelta(days=days - 1)), "toDate": f(today)}, separators=(",", ":"))
+        res = (self.get("/DataService/mosobjects", {"assetsPerPage": per_page, "pageNo": 1, "channelId": 1, "filter": flt}) or {}).get("results") or {}
+        ms = res.get("medias") or []
+        return [m for m in ms if m.get("objGroup") in (None, "", group)]
     def story_info(self, story_id):
         """One read of GET /stories/<id>/complete/ -> {clips: [(mosObjectId, title)], item_id, version_id, shows: [ids]}.
         item_id = the item with the lowest arrangeOrder in versions[0] (what the page sent in every observed attach); None when the story has no item."""
