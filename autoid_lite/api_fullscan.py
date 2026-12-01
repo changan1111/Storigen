@@ -10,7 +10,7 @@ import time
 from .api_support import NAME_MAX, TITLE_MAX, PICK_SECS, LIST_SECS, iso_in, sup_text
 from .blaze.keys import media_key
 from .common import HttpError, opt
-from . import preview
+from . import config, preview
 from .db import now_iso
 
 ARCHIVE_DEFAULT_GROUPS = "PROMOS,PROGRAMS,NEWS,ADS"
@@ -25,6 +25,33 @@ def archive_groups(raw=None, first=None):
 ARCHIVE_CACHE_MIN = 30      # a finished archive scan is reused for this many minutes
 
 
+def blaze_lowres(name):
+    """-> (url, headers, why). Blaze keeps a low-res MP4 of every finished clip and its own player uses it:  <BLAZE_URL>/DataService/file/<clip name as Blaze has it>.lowres.mp4
+    e.g. clip "281126_TPK JUDGE COLLECTOR ARRIVED SPOT .mxf" -> http://10.1.10.101/DataService/file/281126_TPK%20JUDGE%20COLLECTOR%20ARRIVED%20SPOT%20.mxf.lowres.mp4  (the name is used EXACTLY: spaces inside it, even the one before .mxf, stay).
+    It plays without a login (checked by hand with the Cookie off). If Blaze ever asks for one, the same address is tried again with the session from autoid.env. Read only: one tiny ranged GET to see that the copy exists."""
+    import urllib.error, urllib.parse, urllib.request
+    try: v = config.load_env()
+    except Exception: v = {}
+    g = lambda k: (v.get(k) or os.getenv(k) or "").strip()
+    base, sid, user = g("BLAZE_URL").rstrip("/"), g("BLAZE_SESSION_ID"), g("BLAZE_USERNAME")
+    if os.getenv("PREVIEW_FROM_BLAZE", "1") == "0": return None, None, "Play from Blaze is switched off (PREVIEW_FROM_BLAZE=0)"
+    if not base.startswith("http"): return None, None, "BLAZE_URL is not set"
+    n = (name or "").strip(); cands = [n] if n.lower().endswith(".mxf") else [n + ".mxf", n]      # the title already ends with .mxf; if a list ever gives it without, add it
+    cookie = "sessionId=%s; username=%s" % (sid, user) if sid else ""
+    why = "no clip name"
+    for c in [x for x in cands if x]:
+        url = base + "/DataService/file/" + urllib.parse.quote(c, safe="") + ".lowres.mp4"
+        for with_cookie in ((False, True) if cookie else (False,)):
+            h = {"X-Requested-With": "XMLHttpRequest", "Referer": base + "/blaze/", "User-Agent": "autoid-lite/1"}
+            if with_cookie: h["Cookie"] = cookie
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={**h, "Range": "bytes=0-1"}), timeout=6) as r:
+                    if r.status in (200, 206): return url, "".join("%s: %s\r\n" % kv for kv in h.items() if kv[0] != "User-Agent"), ""
+                    why = "Blaze answered %s" % r.status
+            except urllib.error.HTTPError as e: why = "Blaze has no low-res copy of it (answer %s)" % e.code
+            except Exception as e: why = "Blaze could not be reached (%s)" % e.__class__.__name__; break
+    return None, None, why
+
 class FullScanMixin:
     def a_archive_preview(self, r):
         """Play preview of an Archive Select clip. An archived clip belongs to no story, so its file is looked for on Nitro by the clip's NAME (then by its MOS clip ID), over the
@@ -34,11 +61,13 @@ class FullScanMixin:
         if not name and not mid: raise HttpError(400, "the clip name is needed")
         try: back = int(os.getenv("BLAZE_ARCHIVE_DAYS", "365") or 365)
         except ValueError: back = 365
+        url, hdr, why = blaze_lowres(name) if name else (None, None, "no clip name")
+        if url: return preview.open_url_stream(url, hdr)                        # the same copy the Blaze player shows: it stays when playout moves or deletes the file
         path, where = None, ""
         for t in [x for x in (name, mid) if x]:
             path, where = preview.find_nitro_file(t, back=back, ahead=1)
             if path: break
-        if not path: raise HttpError(404, "No file named %s was found in the Nitro ONAIR folder (looked in: %s). It may have been removed from Nitro, or it has another name there." % (name or mid, where))
+        if not path: raise HttpError(404, "Could not play %s. Blaze: %s. Nitro ONAIR folder: no file with this name (looked in: %s)." % (name or mid, why, where))
         return preview.open_stream(path)
 
     def a_sup_archive(self, r):

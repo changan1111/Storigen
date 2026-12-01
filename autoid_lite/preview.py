@@ -78,16 +78,27 @@ def open_stream(path):
     if not sem.acquire(blocking=False): raise HttpError(429, "Another preview is running. Try again in a moment")
     return Stream(real, sem)
 
+def open_url_stream(url, headers):
+    """v11.2: play the low-res copy that BLAZE keeps for a clip (http://<blaze>/DataService/file/<name>.lowres.mp4). Same small H.264 stream as a file preview; nothing is stored."""
+    if not enabled(): raise HttpError(404, "Preview is switched off (PREVIEW_ENABLED=0)")
+    if not ffmpeg(): raise HttpError(503, "ffmpeg is not installed on the Storigen machine")
+    sem = _slot()
+    if not sem.acquire(blocking=False): raise HttpError(429, "Another preview is running. Try again in a moment")
+    return Stream(None, sem, url, headers)
+
 class Stream:
     ctype = "video/mp4"
-    def __init__(self, path, sem): self.path, self.sem, self.done = path, sem, False
+    def __init__(self, path, sem, url=None, headers=None): self.path, self.sem, self.done, self.url, self.headers = path, sem, False, url, headers
+    def source(self):
+        if self.url: return ["-protocol_whitelist", "http,https,tcp,tls", "-headers", self.headers or "", "-i", self.url]      # Blaze's own web address, nothing else
+        return ["-i", self.path]
     def release(self):
         if not self.done: self.done = True; self.sem.release()
     def run(self, out):
         h, cap = int(os.getenv("PREVIEW_HEIGHT", "360") or 360), int(os.getenv("PREVIEW_MAX_SECONDS", "900") or 900)
         # v10.3.1: broadcast MXF is awkward for a browser: several audio tracks, a timecode data track, interlaced pictures, a start time that is not 0.
         # So take ONE picture and ONE sound track, drop data/subtitle tracks, de-interlace only if flagged, start both at 0 and cut a keyframe every 2 s (small fragments start playing at once).
-        cmd = [ffmpeg(), "-nostdin", "-v", "error", "-fflags", "+genpts", "-threads", os.getenv("PREVIEW_THREADS", "2"), "-i", self.path,
+        cmd = [ffmpeg(), "-nostdin", "-v", "error", "-fflags", "+genpts", "-threads", os.getenv("PREVIEW_THREADS", "2"), *self.source(),
                "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn", "-vf", "yadif=deint=interlaced,scale=-2:%d,setpts=PTS-STARTPTS" % h,
                "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-profile:v", "main", "-crf", "30", "-pix_fmt", "yuv420p", "-g", "50", "-keyint_min", "50", "-sc_threshold", "0",
                "-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-b:a", "64k", "-ac", "2", "-ar", "48000", "-avoid_negative_ts", "make_zero", "-max_muxing_queue_size", "1024", "-write_tmcd", "0", "-map_metadata", "-1",
