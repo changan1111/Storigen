@@ -104,7 +104,7 @@ class FullScanMixin:
         g = archive_groups()
         with self.db.tx() as cur: return {"clips": self.freq_read(cur), "groups": g, "default": g[0]}
     def a_freq_set(self, r):
-        """action: use (an editor pressed Attach / Play: added, count +1), pin (added, kept), unpin (removed from Frequent)."""
+        """action: pin (added, kept), unpin (removed from Frequent), use (an editor pressed Attach / Play on a clip that is already pinned: count +1; a clip that is not pinned is never added by this)."""
         self.sup_on(); b = r.body or {}; act = b.get("action")
         if act not in ("use", "pin", "unpin"): raise HttpError(400, "action must be use, pin or unpin")
         name = sup_text(b.get("name"), "the clip name", NAME_MAX); mid = sup_text(b.get("media_id"), "the MOS clip ID", NAME_MAX); grp = sup_text(b.get("group"), "the group", NAME_MAX)
@@ -112,8 +112,9 @@ class FullScanMixin:
         k = mid or name; ms = int(time.time() * 1000)
         with self.db.tx() as cur:
             a = self.freq_read(cur); e = next((x for x in a if self.freq_key(x) == k), None)
+            if act == "use" and e is None: return {"clips": a}              # only the Pin button pins
             if act == "unpin": a = [x for x in a if self.freq_key(x) != k]
-            elif e is None: a.append({"name": name, "media_id": mid, "group": grp, "count": 1 if act == "use" else 0, "last": ms})
+            elif e is None: a.append({"name": name, "media_id": mid, "group": grp, "count": 0, "last": ms})
             elif act == "use": e["count"] = int(e.get("count") or 0) + 1; e["last"] = ms; e["name"] = name or e.get("name", "")
             if len(a) > self.FREQ_MAX:                  # the list stays short: the least used, oldest ones go first
                 a.sort(key=lambda x: (int(x.get("count") or 0), int(x.get("last") or 0)), reverse=True); a = a[:self.FREQ_MAX]
