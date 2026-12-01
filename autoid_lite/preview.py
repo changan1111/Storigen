@@ -37,8 +37,10 @@ def find_nitro_file(title, back=None, ahead=None):
     if not root: raise HttpError(503, "NITRO_DIR is not set for the web service, so Storigen does not know where the Nitro files are")
     if not os.path.isdir(root): raise HttpError(404, "The Nitro folder is not reachable now (not mounted?)")
     exts = tuple(e.strip().lower() for e in os.getenv("NITRO_EXTS", ".mxf").split(",") if e.strip()) or (".mxf",)
-    try: depth, back, ahead = int(os.getenv("NITRO_SCAN_DEPTH", "3") or 3), int(os.getenv("NITRO_SCAN_DAYS_BACK", "1") or 1), int(os.getenv("NITRO_SCAN_DAYS_AHEAD", "1") or 1)
-    except ValueError: depth, back, ahead = 3, 1, 1
+    try: depth, e_back, e_ahead = int(os.getenv("NITRO_SCAN_DEPTH", "3") or 3), int(os.getenv("NITRO_SCAN_DAYS_BACK", "1") or 1), int(os.getenv("NITRO_SCAN_DAYS_AHEAD", "1") or 1)
+    except ValueError: depth, e_back, e_ahead = 3, 1, 1
+    if back is None: back = e_back                                              # the watcher's window, unless the caller (Archive Play: BLAZE_ARCHIVE_DAYS) asks for more
+    if ahead is None: ahead = e_ahead
     if back is not None: back = max(0, int(back))                               # Archive Play: look further back than the normal scan window
     if ahead is not None: ahead = max(0, int(ahead))
     pats = [x.strip() for x in os.getenv("NITRO_DATE_PATH", "").split("|") if x.strip()]
