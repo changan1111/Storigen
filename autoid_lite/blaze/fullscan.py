@@ -7,10 +7,12 @@ from .keys import media_pending
 
 class FullScanMixin:
     def sup_list(self, j):
-        if j.get("media_name") == "__ARCHIVE_PROMOS__":
+        mn = str(j.get("media_name") or "")
+        if mn.startswith("__ARCHIVE_") and mn.endswith("__") and len(mn) > 12:      # __ARCHIVE_<GROUP>__ : one archive group (PROMOS, PROGRAMS, NEWS, ADS ...)
             if not self.sup_claim(j, "Loading the media archive"): return
             days = getattr(self.c, "archive_days", 365)
-            group = getattr(self.c, "archive_group", "PROMOS")
+            group = mn[10:-2]
+            if group not in getattr(self.c, "archive_groups", [getattr(self.c, "archive_group", "PROMOS")]): return self.sup_post(j, "FAILED", "%s is not one of the archive groups (BLAZE_ARCHIVE_GROUPS)" % group)
             try:
                 ms, total, complete = self.rt(lambda: self.b.archive_pages(days, group, per_page=500, max_pages=100))
             except Exception as e:
@@ -47,8 +49,10 @@ class FullScanMixin:
         hits = [x for x in ms if str(x.get("id")) == mid][:1]
         if not hits:                                                                    # Archive Select: the same EXACT id, searched in the archive group over BLAZE_ARCHIVE_DAYS
             try:
-                ms = self.rt(lambda: self.b.group_search(text, getattr(self.c, "archive_days", 365), getattr(self.c, "archive_group", "PROMOS"), 100))
-                hits = [x for x in ms if str(x.get("id")) == mid][:1]
+                for g in getattr(self.c, "archive_groups", [getattr(self.c, "archive_group", "PROMOS")]):      # the clip may sit in any archive group
+                    ms = self.rt(lambda: self.b.group_search(text, getattr(self.c, "archive_days", 365), g, 100))
+                    hits = [x for x in ms if str(x.get("id")) == mid][:1]
+                    if hits: break
             except Exception as e:
                 from .errors import SessionExpired
                 if isinstance(e, SessionExpired): raise

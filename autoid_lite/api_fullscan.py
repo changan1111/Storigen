@@ -3,6 +3,8 @@ using the same BLAZE_MEDIA_DAYS window and the editor picks one of the files fou
 Nothing here writes to Blaze. A scan is a read-only LIST request that carries the search text (the poller answers it, see blaze/fullscan.py); an attach of a file found that way is the normal ADD request
 (same Yes first, same poller rules, same read-back). It sits in its own mixin (before SupportMixin) so that api_support.py, the Quick Support source, stays exactly as it was."""
 from __future__ import annotations
+import json
+import os
 import re
 import time
 from .api_support import NAME_MAX, TITLE_MAX, PICK_SECS, LIST_SECS, iso_in, sup_text
@@ -11,6 +13,15 @@ from .common import HttpError, opt
 from . import preview
 from .db import now_iso
 
+ARCHIVE_DEFAULT_GROUPS = "PROMOS,PROGRAMS,NEWS,ADS"
+def archive_groups(raw=None, first=None):
+    """The groups the Archive dropdown offers: BLAZE_ARCHIVE_GROUPS (default PROMOS,PROGRAMS,NEWS,ADS). BLAZE_ARCHIVE_GROUP (default PROMOS) is the one selected first. Capital letters, digits, _ and - only."""
+    raw = os.getenv("BLAZE_ARCHIVE_GROUPS") if raw is None else raw; first = (os.getenv("BLAZE_ARCHIVE_GROUP") if first is None else first) or "PROMOS"
+    out = []
+    for x in [first] + (raw or ARCHIVE_DEFAULT_GROUPS).split(","):
+        x = x.strip().upper()
+        if x and re.fullmatch(r"[A-Z0-9_-]{1,30}", x) and x not in out: out.append(x)
+    return out or ["PROMOS"]
 ARCHIVE_CACHE_MIN = 30      # a finished archive scan is reused for this many minutes
 
 
@@ -30,42 +41,25 @@ class FullScanMixin:
         if not path: raise HttpError(404, "No file named %s was found in the Nitro ONAIR folder (looked in: %s). It may have been removed from Nitro, or it has another name there." % (name or mid, where))
         return preview.open_stream(path)
 
-    def a_archive_pins(self, r):
-        """Frequently used archive clips (shared by every editor). Stored in the database, so they survive a cleared browser cache."""
-        with self.db.tx() as cur:
-            rows = cur.q("SELECT media_id, name, group_name, pinned_by, pinned_at FROM archive_pins ORDER BY name COLLATE NOCASE")
-        return {"pins": rows}
-
-    def a_archive_pin(self, r):
-        """Pin (pinned=true) or unpin (pinned=false) one archive clip by its MOS clip ID."""
-        b = r.body; mid = str(b.get("media_id") or "").strip(); name = str(b.get("name") or "").strip()[:300]
-        if not re.fullmatch(r"\d{1,18}", mid): raise HttpError(400, "a valid MOS clip ID is needed")
-        pinned = b.get("pinned") is True
-        with self.db.tx() as cur:
-            if pinned:
-                if not name: raise HttpError(400, "the clip name is needed")
-                cur.x("INSERT INTO archive_pins(media_id,name,group_name,pinned_by,pinned_at) VALUES(?,?,?,?,?) ON CONFLICT(media_id) DO UPDATE SET name=excluded.name, group_name=excluded.group_name",
-                      (mid, name, str(b.get("group") or "")[:100], r.user["username"], now_iso()))
-            else: cur.x("DELETE FROM archive_pins WHERE media_id=?", (mid,))
-            self.log(cur, r.user["username"], "ARCHIVE_PIN" if pinned else "ARCHIVE_UNPIN", {"media_id": mid, "name": name})
-        return {"ok": True, "pinned": pinned}
-
     def a_sup_archive(self, r):
         """Queue a read-only scan of the whole archive group (PROMOS) for BLAZE_ARCHIVE_DAYS days. It belongs to no story: the editor chooses date, bulletin and story only when attaching.
         A finished scan newer than ARCHIVE_CACHE_MIN minutes is reused, so opening the tab is instant; {"refresh": true} (the Refresh button) always scans again."""
         self.sup_on()
         refresh = r.body.get("refresh") is True; sid, rid = "archive:all", "archive"
+        groups = archive_groups(); group = str(opt(r.body.get("group")) or groups[0]).strip().upper()
+        if group not in groups: raise HttpError(422, "unknown archive group (choose one of: %s)" % ", ".join(groups))
+        mark = "__ARCHIVE_PROMOS__" if group == "PROMOS" else "__ARCHIVE_%s__" % group      # one scan, and one 30-minute cache, per group
         with self.db.tx() as cur:
             self.sup_expire(cur)
-            old = cur.one("SELECT id FROM support_jobs WHERE kind='LIST' AND state IN ('QUEUED','WORKING') AND blaze_story_id=? AND blaze_rundown_id=? AND media_name=? ORDER BY id DESC LIMIT 1", (sid, rid, "__ARCHIVE_PROMOS__"))
-            if old: return {"id": old["id"]}
+            old = cur.one("SELECT id FROM support_jobs WHERE kind='LIST' AND state IN ('QUEUED','WORKING') AND blaze_story_id=? AND blaze_rundown_id=? AND media_name=? ORDER BY id DESC LIMIT 1", (sid, rid, mark))
+            if old: return {"id": old["id"], "group": group}
             if not refresh:
                 since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - ARCHIVE_CACHE_MIN * 60))
-                fresh = cur.one("SELECT id FROM support_jobs WHERE kind='LIST' AND state='DONE' AND blaze_story_id=? AND blaze_rundown_id=? AND media_name=? AND COALESCE(updated_at,'')>=? ORDER BY id DESC LIMIT 1", (sid, rid, "__ARCHIVE_PROMOS__", since))
-                if fresh: return {"id": fresh["id"], "cached": True}
+                fresh = cur.one("SELECT id FROM support_jobs WHERE kind='LIST' AND state='DONE' AND blaze_story_id=? AND blaze_rundown_id=? AND media_name=? AND COALESCE(updated_at,'')>=? ORDER BY id DESC LIMIT 1", (sid, rid, mark, since))
+                if fresh: return {"id": fresh["id"], "cached": True, "group": group}
             jid = cur.insert("""INSERT INTO support_jobs(kind,state,by_user,created_at,updated_at,expires_at,blaze_rundown_id,rundown,blaze_story_id,story,media_name) VALUES('LIST','QUEUED',?,?,?,?,?,?,?,?,?)""",
-                             (r.user["username"], now_iso(), now_iso(), iso_in(LIST_SECS), rid, "Archive", sid, "Archive", "__ARCHIVE_PROMOS__"))
-            return {"id": jid}
+                             (r.user["username"], now_iso(), now_iso(), iso_in(LIST_SECS), rid, "Archive", sid, "Archive", mark))
+            return {"id": jid, "group": group}
 
     def a_sup_find(self, r):
         """Ask the poller to search the whole Blaze media list for files whose name contains the typed text. Read only."""
@@ -96,3 +90,33 @@ class FullScanMixin:
                              (r.user["username"], now_iso(), now_iso(), iso_in(PICK_SECS), st["blaze_rundown_id"], st["rundown"], st["blaze_story_id"], self.sup_title(st), mid, title, "Queued: waiting for the poller (Full scan)"))
             self.log(cur, r.user["username"], "support_add_queued", {"id": jid, "story": self.sup_title(st), "blaze_story_id": st["blaze_story_id"], "show": st["blaze_rundown_id"], "bulletin": st["rundown"], "media": title, "media_id": mid, "typed": False, "full_scan": True, "bulletin_aired": self.aired(st["start_at"])})
             return {"ok": True, "id": jid, "aired": self.aired(st["start_at"])}
+
+    # ---------- Archive > Frequent: ONE list for the whole desk, kept in the settings table (survives cleared browser caches, same on every PC) ----------
+    FREQ_KEY = "archive.frequent"; FREQ_MAX = 200
+    def freq_read(self, cur):
+        row = cur.one("SELECT value FROM settings WHERE key=?", (self.FREQ_KEY,))
+        try: a = json.loads(row["value"]) if row else []
+        except ValueError: a = []                       # a damaged value never breaks the Archive page
+        return [x for x in a if isinstance(x, dict) and (x.get("media_id") or x.get("name"))] if isinstance(a, list) else []
+    @staticmethod
+    def freq_key(x): return str(x.get("media_id") or x.get("name") or "")
+    def a_freq_get(self, r):
+        g = archive_groups()
+        with self.db.tx() as cur: return {"clips": self.freq_read(cur), "groups": g, "default": g[0]}
+    def a_freq_set(self, r):
+        """action: use (an editor pressed Attach / Play: added, count +1), pin (added, kept), unpin (removed from Frequent)."""
+        self.sup_on(); b = r.body or {}; act = b.get("action")
+        if act not in ("use", "pin", "unpin"): raise HttpError(400, "action must be use, pin or unpin")
+        name = sup_text(b.get("name"), "the clip name", NAME_MAX); mid = sup_text(b.get("media_id"), "the MOS clip ID", NAME_MAX); grp = sup_text(b.get("group"), "the group", NAME_MAX)
+        if not (name or mid): raise HttpError(400, "send the clip name or MOS clip ID")
+        k = mid or name; ms = int(time.time() * 1000)
+        with self.db.tx() as cur:
+            a = self.freq_read(cur); e = next((x for x in a if self.freq_key(x) == k), None)
+            if act == "unpin": a = [x for x in a if self.freq_key(x) != k]
+            elif e is None: a.append({"name": name, "media_id": mid, "group": grp, "count": 1 if act == "use" else 0, "last": ms})
+            elif act == "use": e["count"] = int(e.get("count") or 0) + 1; e["last"] = ms; e["name"] = name or e.get("name", "")
+            if len(a) > self.FREQ_MAX:                  # the list stays short: the least used, oldest ones go first
+                a.sort(key=lambda x: (int(x.get("count") or 0), int(x.get("last") or 0)), reverse=True); a = a[:self.FREQ_MAX]
+            cur.x("INSERT INTO settings(key,value,updated_at,updated_by) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at, updated_by=excluded.updated_by",
+                  (self.FREQ_KEY, json.dumps(a), now_iso(), r.user["username"]))
+            return {"clips": a}

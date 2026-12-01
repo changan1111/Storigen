@@ -31,6 +31,7 @@ class Cfg:
         self.ignore_shows = [x.strip().upper() for x in g("BLAZE_IGNORE_SHOW_TITLES").split(",") if x.strip()]
         self.poll = max(5, int(g("BLAZE_POLL_SECS", "15"))); self.days = max(1, int(g("BLAZE_MEDIA_DAYS", "2"))); self.fullscan_days = self.days
         self.archive_days = max(1, int(g("BLAZE_ARCHIVE_DAYS", "365") or "365")); self.archive_group = g("BLAZE_ARCHIVE_GROUP", "PROMOS").strip().upper() or "PROMOS"
+        self.archive_groups = [self.archive_group] + [x for x in dict.fromkeys(y.strip().upper() for y in g("BLAZE_ARCHIVE_GROUPS", "PROMOS,PROGRAMS,NEWS,ADS").split(",")) if x and x != self.archive_group]      # the groups the Archive dropdown offers
         self.version_mode = g("BLAZE_VERSION_MODE", "desk").lower()                             # v9.6: a clip of version 2 or higher ("+ Version"): desk = never attached by the tool, the desk does it; auto = attached, then the previous version's clip is removed
         if self.version_mode not in ("desk", "auto"): raise SystemExit("BLAZE_VERSION_MODE must be desk or auto (now %r)" % self.version_mode)
         self.lookahead_h = max(0, float(g("BLAZE_SHOW_LOOKAHEAD_HOURS", "5")))                 # v9.5.1: shows of the next calendar date that start within this many hours (and before the broadcast day ends) are followed already, so a 00:00 show is not missed
