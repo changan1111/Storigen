@@ -207,7 +207,8 @@ html{scroll-padding-top:calc(var(--hh,0px) + env(safe-area-inset-top,0px))}
 .hdr .who{display:block;text-align:center;font-size:.62rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hdr .av{align-self:center}
 .hdr button#out{display:flex;flex-direction:column;align-items:center;gap:.1rem;width:100%;font-size:.65rem;padding:.35rem .1rem;border:0}
-main{margin-left:var(--rw)}body.archonly .hdr{display:none}body.archonly main{margin-left:0}mark.hl{background:#facc15;color:#111;border-radius:2px;padding:0 1px}#archive-tabs button.on{background:var(--ac,#2563eb);color:#fff;font-weight:600}#archive-tabs{margin:.4rem 0}
+main{margin-left:var(--rw)}body.archonly .hdr{display:none}body.archonly main{margin-left:0}mark.hl{background:#facc15;color:#111;border-radius:2px;padding:0 1px}.thm{position:relative;width:96px;height:54px;background:#d1d5db;border-radius:4px;overflow:hidden;cursor:pointer;touch-action:pan-y}.thm img{width:100%;height:100%;object-fit:cover;display:block}.thm .scr{display:none;position:absolute;inset:0;background-size:1000% 100%;background-repeat:no-repeat;background-color:#000}.thm.nothm::after{content:"no picture";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:#4b5563}
+#archive-mic.rec{background:#dc2626;color:#fff;border-color:#dc2626}#archive-mic,#archive-mic-lang{min-width:2.2rem}#archive-tabs button.on{background:var(--ac,#2563eb);color:#fff;font-weight:600}#archive-tabs{margin:.4rem 0}
 #feed{left:var(--rw)}#toasts{left:calc(var(--rw) + .6rem)}
 .panes{height:calc(100vh - 10.5rem);height:calc(100dvh - 10.5rem);min-height:32rem}
 .split.tri{height:calc(100vh - 2rem);height:calc(100dvh - 2rem)}
@@ -422,7 +423,7 @@ body.rsz,body.rsz *{user-select:none!important}
   <div class="fc"><label class="mut"><input type="checkbox" id="fnote"> notify me (sound + desktop notification) when a clip becomes ready</label></div>
   <div id="fsum" class="mut"></div><div id="flist"></div></aside><div id="toasts" aria-live="polite"></div>
 <div id="supbox" class="hide"><h2>Quick Support</h2><div class="notice sup-note" role="note"><strong>For exceptions only.</strong> Clips are attached automatically as soon as their file reaches Nitro, so please use these buttons only when something really needs fixing.</div><div class="acts sup-acts"><button type="button" class="ok" id="supadd">Add media</button><button type="button" id="supdel" title="Takes one clip out of a story in Blaze. The file itself stays in Nitro.">Delete media</button></div><div id="supform" class="hide"></div><h3>Queue and results</h3><div class="mut" id="supqn"></div><div id="supq"></div></div>
-<div id="archivebox" class="hide"><h2>Archive Select</h2><div class="mut">Choose the archive group in the list below (each group is loaded once and kept, so switching back is instant; Refresh archive reads the chosen group again from Blaze). Search with any words of the clip name, in any order, to narrow the list (matches are highlighted), press Attach on a clip, then choose the date, bulletin and story in the window that opens.</div><div class="acts" id="archive-tabs" role="tablist"><select id="archive-group" aria-label="Archive group" style="display:none"></select><button type="button" id="atab-all" class="on" role="tab">All clips</button><button type="button" id="atab-freq" role="tab">★ Frequent <span id="freq-n">0</span></button></div><div class="mut" id="freq-info" style="display:none">Frequent clips (one list for the whole desk, saved on the server): press ☆ Pin on a clip to keep it here, so anyone can take it later without searching. ★ Unpin removes it. Attach or Play alone never pins a clip; on a pinned clip they only count a use (most used first). Frequent clips also show first, with ★, in the All clips search.</div><div class="fc"><input type="search" id="archive-search" placeholder="Search clip name or MOS clip ID" aria-label="Search archive"><span class="mut" id="archive-count"></span></div><div class="acts"><button type="button" id="archive-load">Refresh archive</button></div><div id="archive-list" aria-live="polite"></div></div>
+<div id="archivebox" class="hide"><h2>Archive Select</h2><div class="mut">Choose the archive group in the list below (each group is loaded once and kept, so switching back is instant; Refresh archive reads the chosen group again from Blaze). Search with any words of the clip name, in any order, to narrow the list (matches are highlighted), press Attach on a clip, then choose the date, bulletin and story in the window that opens.</div><div class="acts" id="archive-tabs" role="tablist"><select id="archive-group" aria-label="Archive group" style="display:none"></select><button type="button" id="atab-all" class="on" role="tab">All clips</button><button type="button" id="atab-freq" role="tab">★ Frequent <span id="freq-n">0</span></button></div><div class="mut" id="freq-info" style="display:none">Frequent clips (one list for the whole desk, saved on the server): press ☆ Pin on a clip to keep it here, so anyone can take it later without searching. ★ Unpin removes it. Attach or Play alone never pins a clip; on a pinned clip they only count a use (most used first). Frequent clips also show first, with ★, in the All clips search.</div><div class="fc"><input type="search" id="archive-search" placeholder="Search clip name or MOS clip ID" aria-label="Search archive"><button type="button" id="archive-mic" title="Speak the clip name (Chrome or Edge)">🎤</button><button type="button" id="archive-mic-lang" title="Voice language: EN = English, தமிழ் = Tamil. Clip names are in English letters, so EN finds clips by name; Tamil gives Tamil letters.">EN</button><span class="mut" id="archive-count"></span></div><div class="acts"><button type="button" id="archive-load">Refresh archive</button></div><div id="archive-list" aria-live="polite"></div></div>
 <div id="missbox" class="hide"><div class="eh"><h2>Missing-clip board</h2><label class="mut"><input type="checkbox" id="missaired"> also show bulletins that have already aired</label><span class="mut" id="missum"></span></div><div class="notice sup-note" role="note">Stories that have <strong>no clip attached yet</strong>, soonest bulletin first. A bulletin that starts in less than <strong id="missmin">20</strong> minutes turns <strong>red</strong>. <strong>Add media</strong> is one click away on every row. An admin can change the limit or switch this board off under Users &gt; Features.</div><div id="misslist"></div></div><div id="smokebox" class="hide"><h2>Bulletin smoke test</h2><div class="mut">Pick a bulletin and press <strong>Quick test</strong>: it counts the stories that have a clip attached and lists the ones that do not. It reads Storigen's own record (kept up to date by the Blaze poller) and sends nothing to Blaze.</div><div class="smk-pick"><select id="smokesel" aria-label="Bulletin"></select><button type="button" class="ok" id="smokego">Quick test</button></div><div id="smokeres" aria-live="polite"></div></div>
 <div id="insbox" class="hide"></div>
 <div id="deskbox" class="hide"><div class="eh"><h2>Recent activity</h2><label class="mut">Show the last <select id="evh" aria-label="Time window"><option value="1">1 hour</option><option value="2">2 hours</option><option value="4">4 hours</option></select></label><span class="mut" id="evn"></span></div><table id="ev"></table></div>
@@ -922,14 +923,14 @@ function supPicker(ph,onPick){const w=el("div","spk"),inp=el("input");inp.type="
       const b=el("button","spi"+(cur&&cur.id===it.id?" on":""));b.type="button";b.append(el("span",null,it.label));if(it.sub)b.append(el("small",null,it.sub));b.onclick=()=>{cur=it;draw();onPick(it)};ul.append(b)}
     if(!n)ul.append(el("div","mut sp0",items.length?"No match":"Nothing to choose from yet"));else if(more)ul.append(el("div","mut sp0","More files match: type to narrow the list"))};
   inp.oninput=draw;draw();return{el:w,set(a){items=a;cur=null;draw()},get value(){return cur},reset(){cur=null;inp.value="";draw()}}}
-const ARCHIVE={groups:[],group:"",cache:{},freq:[],freqOk:true,init:false,media:[],page:1,busy:false,loaded:false,failed:false,partial:false,days:"",at:"",lastDay:""};
+const ARCHIVE={scenes:[],sceneIx:null,sceneMap:null,groups:[],group:"",cache:{},freq:[],freqOk:true,init:false,media:[],page:1,busy:false,loaded:false,failed:false,partial:false,days:"",at:"",lastDay:""};
 function archiveNav(){const nav=$("#nav");if(!nav||$("#navarchive"))return;      // opens in its OWN browser tab (like Reports), so the Story page stays as it is and you switch between the two tabs
   const a=document.createElement("a");a.id="navarchive";a.href=location.pathname+"?view=archive";a.target="_blank";a.rel="noopener";a.title="Archive Select: opens in a new tab";
   a.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg><span class="lb">Archive</span>';
   const rep=$("#rep");rep?nav.insertBefore(a,rep):nav.append(a)}
 async function archiveInit(){
   archiveNav();
-  if(!ARCHIVE.freqLoaded){ARCHIVE.freqLoaded=true;await freqFetch()}      // the shared Frequent list and the group list, read once when the Archive page opens
+  if(!ARCHIVE.freqLoaded){ARCHIVE.freqLoaded=true;await freqFetch();sceneFetch().then(()=>{if(ARCHIVE.loaded)archiveRender()})}      // the shared Frequent list and the group list, read once when the Archive page opens
   if(ARCHIVE.loaded||ARCHIVE.busy||ARCHIVE.failed)return;      // the page refreshes every few seconds: the archive is loaded once when the tab opens, again only on Refresh
   await archiveLoad(false);
 }
@@ -1009,6 +1010,33 @@ async function freqSend(action,m){
   archiveRender()}
 function freqUse(m){return freqSend("use",m)}
 function freqToggle(m){return freqSend(freqHas(m)?"unpin":"pin",m)}
+function scrubIndex(x,left,width,n){return Math.max(0,Math.min(n-1,Math.floor((x-left)/(width||1)*n)))}      // which of the n small pictures the pointer is over
+function archiveThumb(m){      // the clip's own picture from Blaze; move the mouse (or a finger) across it to scrub through the clip; click = Play
+  const d=el("div","thm"),sc=el("div","scr"),img=el("img"),q=encodeURIComponent(m.name||"");let ready=false,asked=false;
+  d.title="Click to play. Move across the picture to scrub through the clip.";img.loading="lazy";img.alt="";img.src="/api/archive/thumb?name="+q;
+  img.onerror=()=>{d.classList.add("nothm");img.remove()};      // no picture in Blaze: a grey box, Play still works
+  d.append(img,sc);
+  const show=e=>{if(!ready)return;const b=d.getBoundingClientRect();sc.style.backgroundPosition=(scrubIndex(e.clientX,b.left,b.width,10)*100/9)+"% 0";sc.style.display="block"};
+  d.onpointerenter=e=>{if(asked)return;asked=true;const im=new Image();im.onload=()=>{sc.style.backgroundImage='url("'+im.src+'")';ready=true;show(e)};im.src="/api/archive/strip?name="+q};      // the 10 small pictures are made on the first hover, then kept
+  d.onpointermove=show;d.onpointerleave=()=>{sc.style.display="none"};d.onclick=()=>{freqUse(m);archivePlay(m)};
+  return d}
+/* Scene search: the AI description + tags of the clips described so far, ranked with the same scoring the pilot tool measured (name x2, description x1, tags x3). Name matches stay first and exact. */
+const SC_SPLIT=/[\s_.,;:!?()\[\]{}<>"'|/\\+*=&#@%^~`-]+/,SC_STOP=new Set("a an and the of in on at to is are was with for by from near some two three one it its this that".split(" "));
+function scTokens(t){const o=[];for(let w of String(t==null?"":t).toLowerCase().split(SC_SPLIT)){if(!w||SC_STOP.has(w)||w.length<2)continue;if(/^[\x00-\x7f]+$/.test(w))for(const s of ["ing","es","s"])if(w.length>4&&w.endsWith(s)){w=w.slice(0,-s.length);break}o.push(w)}return o}
+function sceneBuild(clips){const docs=[],df=new Map();let tot=0;
+  for(const c of clips){const m=new Map(),add=(ts,k)=>{for(let i=0;i<k;i++)for(const t of ts)m.set(t,(m.get(t)||0)+1)};
+    add(scTokens(c.name),2);add(scTokens(c.summary),1);add(scTokens((c.tags||[]).join(" ")),3);
+    let ln=0;m.forEach(v=>ln+=v);tot+=ln;m.forEach((v,t)=>df.set(t,(df.get(t)||0)+1));docs.push({c,m,ln})}
+  return{docs,df,n:Math.max(1,docs.length),avg:(tot/Math.max(1,docs.length))||1}}
+function sceneSearch(q,pool,top,ix){ix=ix||ARCHIVE.sceneIx;if(!ix)return[];const qt=[...new Set(scTokens(q))],res=[];
+  for(const d of ix.docs){if(pool&&!pool(d.c))continue;let s=0;
+    for(const t of qt){const f=d.m.get(t)||0;if(!f)continue;const dv=ix.df.get(t)||0,idf=Math.log(1+(ix.n-dv+0.5)/(dv+0.5));s+=idf*f*2.2/(f+1.2*(0.25+0.75*d.ln/ix.avg))}
+    if(s>0)res.push({s,c:d.c})}
+  res.sort((a,b)=>b.s-a.s||(a.c.name<b.c.name?-1:1));if(!res.length)return[];const cut=res[0].s*0.35;return res.filter(x=>x.s>=cut).slice(0,top)}      // only results close to the best one are shown, at most `top`
+function hlScene(text,q){const f=document.createDocumentFragment(),qs=new Set(scTokens(q));
+  for(const p of String(text==null?"":text).split(/([\s_.,;:!?()\[\]{}<>"'|/\\+*=&#@%^~`-]+)/)){const t=scTokens(p);if(t.length&&qs.has(t[0])){const mk=el("mark","hl");mk.textContent=p;f.append(mk)}else f.append(p)}
+  return f}
+async function sceneFetch(){try{const r=await api("/api/archive/scenes");ARCHIVE.scenes=r.clips||[];ARCHIVE.sceneIx=ARCHIVE.scenes.length?sceneBuild(ARCHIVE.scenes):null;ARCHIVE.sceneMap=new Map(ARCHIVE.scenes.map(c=>[freqKey(c),c]))}catch(e){}}
 function archiveView(v){ARCHIVE.view=v;ARCHIVE.page=1;archiveRender()}
 function archiveRender(){
   const box=$("#archive-list"),q=$("#archive-search").value.trim().toLowerCase();box.replaceChildren();
@@ -1020,18 +1048,23 @@ function archiveRender(){
   const fset=new Set(fq.map(freqKey)),fmatch=fq.filter(okw).sort((a,b)=>(b.count||0)-(a.count||0)||(b.last||0)-(a.last||0));
   // All clips: frequent clips first (even one older than the loaded archive days), then the rest of the archive. Frequent tab: only the frequent ones.
   const grp=String(ARCHIVE.group||"").toUpperCase(),fhere=fmatch.filter(x=>!x.group||!grp||String(x.group).toUpperCase()===grp);      // in All clips only this group's frequent clips float to the top
-  const matches=view==="freq"?fmatch:fhere.map(f=>ARCHIVE.media.find(m=>freqKey(m)===freqKey(f))||f).concat(ARCHIVE.media.filter(m=>!fset.has(freqKey(m))&&okw(m)));
+  const nameM=view==="freq"?fmatch:fhere.map(f=>ARCHIVE.media.find(m=>freqKey(m)===freqKey(f))||f).concat(ARCHIVE.media.filter(m=>!fset.has(freqKey(m))&&okw(m)));
+  const sceneBy=new Map(),have=new Set(nameM.map(freqKey));      // then the clips whose DESCRIPTION matches (only clips described by the AI so far), labelled "Scene match"
+  if(words.length&&ARCHIVE.sceneIx)for(const x of sceneSearch(q,c=>view==="freq"?fset.has(freqKey(c)):(!c.group||!grp||String(c.group).toUpperCase()===grp),15)){const k=freqKey(x.c);if(!have.has(k)){have.add(k);sceneBy.set(k,x.c)}}
+  const matches=nameM.concat([...sceneBy.values()]);
   const hl=(text)=>{const f=document.createDocumentFragment(),t0=String(text==null?"":text);if(!words.length){f.append(t0);return f}
     const low=t0.toLowerCase(),hit=new Array(t0.length).fill(false);
     for(const w of words){let i=low.indexOf(w);while(i>=0){for(let k=i;k<i+w.length;k++)hit[k]=true;i=low.indexOf(w,i+w.length)}}
     let i=0;while(i<t0.length){let j=i;while(j<t0.length&&hit[j]===hit[i])j++;const part=t0.slice(i,j);if(hit[i]){const mk=el("mark","hl");mk.textContent=part;f.append(mk)}else f.append(part);i=j}
     return f};
-  $("#archive-count").textContent=matches.length+" match"+(matches.length===1?"":"es")+(view==="freq"?" · used most first":" · 500 per page · last "+(ARCHIVE.days||"?")+" days"+(ARCHIVE.partial?" · WARNING: archive may be partial":""));
+  $("#archive-count").textContent=matches.length+" match"+(matches.length===1?"":"es")+(sceneBy.size?" ("+sceneBy.size+" by scene)":"")+(ARCHIVE.sceneIx?" · scene search on "+ARCHIVE.scenes.length+" described clips":"")+(view==="freq"?" · used most first":" · 500 per page · last "+(ARCHIVE.days||"?")+" days"+(ARCHIVE.partial?" · WARNING: archive may be partial":""));
   const pages=Math.max(1,Math.ceil(matches.length/500));ARCHIVE.page=Math.min(ARCHIVE.page,pages);
   const start=(ARCHIVE.page-1)*500,rows=matches.slice(start,start+500);
-  const t=el("table"),h=el("tr");for(const x of (view==="freq"?["Clip name","MOS clip ID","Group","Used","Last used"]:["Clip name","MOS clip ID","Group","Found"]))h.append(el("th",null,x));h.append(el("th",null,"Action"));t.append(h);
-  for(const m of rows){const r=el("tr");
-    const tn=el("td"),ti=el("td"),pinned=fset.has(freqKey(m));if(pinned)tn.append("★ ");tn.append(hl(m.name));ti.append(hl(m.media_id));
+  const t=el("table"),h=el("tr");h.append(el("th",null,"Picture"));for(const x of (view==="freq"?["Clip name","MOS clip ID","Group","Used","Last used"]:["Clip name","MOS clip ID","Group","Found"]))h.append(el("th",null,x));h.append(el("th",null,"Action"));t.append(h);
+  for(const m of rows){const r=el("tr"),tt=el("td");tt.append(archiveThumb(m));r.append(tt);
+    const tn=el("td"),ti=el("td"),pinned=fset.has(freqKey(m));const sk=freqKey(m),sd=ARCHIVE.sceneMap&&ARCHIVE.sceneMap.get(sk);if(pinned)tn.append("★ ");tn.append(hl(m.name));ti.append(hl(m.media_id));
+    if(words.length)tn.append(" ",el("span","inst",sceneBy.has(sk)?"Scene match":"Name match"));
+    if(sd&&sd.summary){const dv=el("div","mut");dv.style.fontSize="12px";dv.append(hlScene(sd.summary,q));tn.append(dv)}
     if(view==="freq")r.append(tn,ti,el("td",null,m.group||"-"),el("td",null,String(m.count||0)),el("td",null,m.last?new Date(m.last).toLocaleString():"-"));
     else r.append(tn,ti,el("td",null,m.group||"-"),el("td",null,m.found_at?new Date(m.found_at).toLocaleString():"-"));
     const td=el("td"),go=el("button","ok","Attach"),pl=el("button",null,"▶ Play"),pn=el("button",null,pinned?"★ Unpin":"☆ Pin");go.type=pl.type=pn.type="button";
@@ -1043,8 +1076,20 @@ function archiveRender(){
 }
 $("#archive-search").oninput=()=>{ARCHIVE.page=1;archiveRender()};
 $("#archive-group").onchange=e=>archiveGroup(e.target.value);
+(function(){      // voice search: the browser's own speech recognition (Chrome / Edge) fills the search box
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=$("#archive-mic"),lg=$("#archive-mic-lang"),inp=$("#archive-search");let lang="en-IN",rec=null;
+  try{lang=localStorage.getItem("storigen_voice_lang")||lang}catch(e){}
+  const paint=()=>{lg.textContent=lang==="ta-IN"?"தமிழ்":"EN"},idle=()=>{rec=null;mic.classList.remove("rec");mic.textContent="🎤"};paint();
+  if(!SR){mic.disabled=lg.disabled=true;mic.title="Voice search needs Google Chrome or Microsoft Edge";return}
+  lg.onclick=()=>{lang=lang==="ta-IN"?"en-IN":"ta-IN";try{localStorage.setItem("storigen_voice_lang",lang)}catch(e){}paint()};
+  mic.onclick=()=>{if(rec){rec.stop();return}
+    rec=new SR();rec.lang=lang;rec.interimResults=true;rec.maxAlternatives=1;rec.continuous=false;mic.classList.add("rec");mic.textContent="⏹";
+    rec.onresult=e=>{let t="";for(const x of e.results)t+=x[0].transcript;inp.value=t.trim();ARCHIVE.page=1;archiveRender()};
+    rec.onerror=e=>delToast({"not-allowed":"The microphone is blocked. Allow it for this site (lock icon in Chrome's address bar). Chrome can refuse the microphone on a page that is not https://.","service-not-allowed":"Chrome refused the microphone for this page (it is not https://).","no-speech":"Nothing was heard. Press the microphone and speak again.","audio-capture":"No microphone was found.","network":"Voice search needs internet: Chrome sends the sound to Google."}[e.error]||("Voice search stopped ("+e.error+")"),true);
+    rec.onend=idle;try{rec.start()}catch(e){idle()}}
+})();
 $("#atab-all").onclick=()=>archiveView("all");$("#atab-freq").onclick=()=>archiveView("freq");
-$("#archive-load").onclick=()=>{freqFetch().then(()=>{if(ARCHIVE.loaded)archiveRender()});archiveLoad(true,ARCHIVE.group)};
+$("#archive-load").onclick=()=>{sceneFetch().then(()=>{if(ARCHIVE.loaded)archiveRender()});freqFetch().then(()=>{if(ARCHIVE.loaded)archiveRender()});archiveLoad(true,ARCHIVE.group)};
 async function supFind(rundown,story,name){return (await post("/api/support/find",{rundown,story,name})).id}      // v11.1.0 Full scan: a read-only search of all Blaze media
 function supShow(){supBuild();supRenderQueue()}
 function supBuild(){}      // the form is built when a button is pressed; the queue table is drawn by supRenderQueue
