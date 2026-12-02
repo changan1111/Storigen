@@ -47,3 +47,78 @@ def test_the_page_ranks_exactly_like_the_measured_pilot(tmp_path):
 
 
 QUERIES = ["police jeep in a crowded street", "people queueing to vote", "chickens farm", "TPK judge", "rain flood", "தமிழ் செய்தி", "zzzz nothing", "studio"]
+
+
+# ---- Describe clips from the Archive page (background run, same Groq key as Describe with AI) ----
+import threading, time
+from autoid_lite import api_archive_pictures as pics
+
+
+def _fresh(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data")); monkeypatch.setitem(pics._DESC, "running", False)
+    for k, v in (("stop", False), ("done", 0), ("skipped", 0), ("total", 0), ("err", ""), ("current", "")): monkeypatch.setitem(pics._DESC, k, v)
+
+
+def test_pending_skips_described_and_recently_failed_clips(env, tmp_path, monkeypatch):
+    _fresh(monkeypatch, tmp_path)
+    pics._save_entry("A.mxf", {"name": "A.mxf", "summary": "x", "tags": []})
+    pics._save_entry("B.mxf", {"name": "B.mxf", "error": "no copy", "at": time.time()})
+    pics._save_entry("C.mxf", {"name": "C.mxf", "error": "no copy", "at": time.time() - 90000})
+    got = [c["name"] for c in pics._pending([{"name": n} for n in ("A.mxf", "B.mxf", "C.mxf", "D.mxf", "")])]
+    assert got == ["C.mxf", "D.mxf"], "described: never again; failed today: not again today; failed long ago: tried again"
+
+
+def test_a_run_saves_descriptions_notes_failures_and_stops_on_a_limit(env, tmp_path, monkeypatch):
+    _fresh(monkeypatch, tmp_path); calls = []
+    def fake(c):
+        calls.append(c["name"])
+        if c["name"] == "B.mxf": raise pics._Skip("Blaze has no low-res copy")
+        if c["name"] == "D.mxf": raise pics._Stop("The hourly limit for AI summaries is reached (GROQ_MAX_PER_HOUR)")
+        return {"summary": "A police jeep in a street.", "tags": ["police", "jeep"], "duration_s": 5}
+    monkeypatch.setattr(pics, "_describe_one", fake)
+    pics._run_batch(pics._pending([{"name": n, "media_id": str(i), "group": "promos"} for i, n in enumerate(("A.mxf", "B.mxf", "C.mxf", "D.mxf", "E.mxf"))]))
+    d = pics._read_index()
+    assert d["A.mxf"]["summary"] and d["C.mxf"]["group"] == "PROMOS" and "summary" not in d["B.mxf"] and d["B.mxf"]["error"]
+    assert calls == ["A.mxf", "B.mxf", "C.mxf", "D.mxf"], "the limit ends the run: E is left for next time"
+    assert pics._DESC["done"] == 2 and pics._DESC["skipped"] == 1 and "hourly limit" in pics._DESC["err"] and pics._DESC["running"] is False
+
+
+def test_the_button_needs_the_groq_key_and_runs_one_batch_at_a_time(env, tmp_path, monkeypatch):
+    from autoid_lite import clipsummary
+    s, f, p, e = dry(tmp_path); _fresh(monkeypatch, tmp_path); monkeypatch.setenv("ARCHIVE_DESCRIBE_BATCH", "3")
+    monkeypatch.setattr(clipsummary, "ai_available", lambda: False)
+    st, body = s.call("GET", "/api/archive/describe"); assert st == 200 and body["available"] is False
+    st, body = s.call("POST", "/api/archive/describe", {"clips": [{"name": "A.mxf"}]}); assert st == 503 and "GROQ_API_KEY" in str(body)
+    monkeypatch.setattr(clipsummary, "ai_available", lambda: True); gate = threading.Event()
+    monkeypatch.setattr(pics, "_describe_one", lambda c: (gate.wait(5), {"summary": "s " + c["name"], "tags": [], "duration_s": 1})[1])
+    assert s.call("POST", "/api/archive/describe", {"clips": "nope"})[0] == 400
+    clips = [{"name": "C%d.mxf" % i, "media_id": str(i), "group": "PROMOS"} for i in range(6)]
+    st, body = s.call("POST", "/api/archive/describe", {"clips": clips}); assert st == 200 and body["running"] and body["total"] == 3, "at most ARCHIVE_DESCRIBE_BATCH clips per press"
+    assert s.call("POST", "/api/archive/describe", {"clips": clips})[0] == 409, "a second press while it runs is refused"
+    assert s.call("POST", "/api/archive/describe", {"stop": True})[1]["stop"] is True
+    gate.set()
+    for _ in range(100):
+        body = s.call("GET", "/api/archive/describe")[1]
+        if not body["running"]: break
+        time.sleep(0.05)
+    assert not body["running"] and 1 <= body["done"] <= 3 and body["described"] == body["done"]
+    assert s.call("GET", "/api/archive/scenes")[1]["count"] == body["described"], "what was described is at once in scene search"
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg is needed")
+def test_describing_one_clip_end_to_end_with_a_stand_in_groq(env, tmp_path, monkeypatch):
+    from autoid_lite import clipsummary
+    import test_archive_pictures as tp
+    _fresh(monkeypatch, tmp_path); mp4, jpg = tp._media(tmp_path); nm = "281126_TPK JUDGE .mxf"
+    srv, seen = tp._blaze({nm + ".lowres.mp4": mp4}); got = {}
+    try:
+        tp._env(monkeypatch, tmp_path, srv)
+        def fake_groq(jpegs, **k): got["n"] = len(jpegs); got["jpeg"] = all(j[:3] == b"\xff\xd8\xff" for j in jpegs); return {"summary": "A police jeep in a street.", "tags": ["police"]}
+        monkeypatch.setattr(clipsummary, "ask_groq", fake_groq)
+        d = pics._describe_one({"name": nm}); assert d["summary"].startswith("A police") and d["tags"] == ["police"] and d["duration_s"] and got["n"] >= 1 and got["jpeg"], "real pictures were cut from the low-res copy"
+        with pytest.raises(pics._Skip): pics._describe_one({"name": "NO_COPY.mxf"})
+        from autoid_lite.common import HttpError
+        def limit(jpegs, **k): raise HttpError(429, "The hourly limit for AI summaries is reached (GROQ_MAX_PER_HOUR). Try again later")
+        monkeypatch.setattr(clipsummary, "ask_groq", limit)
+        with pytest.raises(pics._Stop): pics._describe_one({"name": nm})
+    finally: srv.shutdown()

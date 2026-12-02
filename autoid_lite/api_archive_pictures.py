@@ -92,9 +92,121 @@ def make_strip(url, hdr, frames=STRIP_FRAMES, timeout=40):
 
 
 _SCENES = {}      # (file time, list): the descriptions are read again only when the file changes
+_DESC = {"running": False, "stop": False, "done": 0, "skipped": 0, "total": 0, "err": "", "current": ""}      # the describe run that is going on now (one at a time, for the whole server)
+_DLOCK, _ILOCK = threading.Lock(), threading.Lock()
+DESCRIBE_BATCH = 100      # clips described per press of the button (ARCHIVE_DESCRIBE_BATCH)
+
+
+class _Skip(Exception): """This clip cannot be described (no low-res copy, no picture): noted, the run goes on."""
+class _Stop(Exception): """A problem that repeats for every clip (Groq limit, wrong key, no ffmpeg): the run ends, what is done stays."""
+
+
+def _index_file():
+    d = config.data_dir() / "pilot"; d.mkdir(parents=True, exist_ok=True); return d / "archive_index.json"
+
+
+def _read_index():
+    import json
+    try: d = json.loads(_index_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError): return {}
+    return d if isinstance(d, dict) else {}
+
+
+def _save_entry(name, entry):
+    import json
+    with _ILOCK:
+        data = _read_index(); data[name] = entry; f = _index_file(); tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8"); os.replace(tmp, f)
+
+
+def _describe_one(c):
+    """Blaze low-res copy -> temp file -> a few frames (ffmpeg, as the Describe-with-AI button) -> ONE Groq call -> {summary, tags, duration_s}. Nothing but the text is kept."""
+    import shutil, tempfile, urllib.request
+    from . import clipsummary as cs, quality
+    if not preview.ffmpeg() or not quality.ffprobe(): raise _Stop("ffmpeg / ffprobe is not installed on the Storigen machine")
+    url, hdr, why = blaze_file(c["name"], ".lowres.mp4")
+    if not url: raise _Skip("Blaze has no low-res copy: " + why)
+    with tempfile.TemporaryDirectory() as td:
+        p = os.path.join(td, "clip.mp4")
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={**_hdr_dict(hdr), "User-Agent": "autoid-lite/1"}), timeout=60) as r, open(p, "wb") as f:
+                if int(r.headers.get("Content-Length") or 0) > 150_000_000: raise _Skip("the low-res file is larger than 150 MB")
+                shutil.copyfileobj(r, f)
+        except _Skip: raise
+        except Exception as e: raise _Skip("could not download the low-res copy (%s)" % e.__class__.__name__)
+        info = quality.probe(p) or {}
+        if not info.get("has_video"): raise _Skip("no picture in the low-res file")
+        h = int(os.getenv("CLIP_FRAMES_HEIGHT", "360") or 360)
+        jp = [j for j in (cs.grab(p, t, h) for t in cs.times(info.get("duration_s"), cs.n_frames())) if j]
+        if not jp: raise _Skip("no picture could be taken from the file")
+        try: out = cs.ask_groq(jp)
+        except HttpError as e:
+            if getattr(e, "fatal", False) or e.status in (401, 403, 429, 503): raise _Stop(str(e.detail))
+            raise _Skip("Groq: %s" % e.detail)
+    return {"summary": out["summary"], "tags": out.get("tags") or [], "duration_s": info.get("duration_s")}
+
+
+def _pending(clips, now=None):
+    """The clips that still need a description: not described, and not failed in the last 24 hours (so a clip Blaze has no copy of is not tried again and again)."""
+    now = now or time.time(); have = _read_index(); out = []
+    for c in clips:
+        name = str(c.get("name") or "").strip()[:300]
+        if not name: continue
+        e = have.get(name) or {}
+        if e.get("summary") or (e.get("error") and now - float(e.get("at") or 0) < 86400): continue
+        out.append({"name": name, "media_id": str(c.get("media_id") or "")[:40], "group": str(c.get("group") or "").upper()[:30]})
+    return out
+
+
+def _run_batch(clips):
+    with _DLOCK: _DESC.update(running=True, stop=False, done=0, skipped=0, total=len(clips), err="", current="")
+    try:
+        for c in clips:
+            with _DLOCK:
+                if _DESC["stop"]: break
+                _DESC["current"] = c["name"]
+            try:
+                d = _describe_one(c)
+                _save_entry(c["name"], {"name": c["name"], "media_id": c["media_id"], "group": c["group"], "summary": d["summary"], "tags": d["tags"], "duration_s": d["duration_s"], "at": time.time()})
+                with _DLOCK: _DESC["done"] += 1
+            except _Skip as e:
+                _save_entry(c["name"], {"name": c["name"], "media_id": c["media_id"], "error": str(e), "at": time.time()})
+                with _DLOCK: _DESC["skipped"] += 1
+            except _Stop as e:
+                with _DLOCK: _DESC["err"] = str(e)
+                break
+    except Exception as e:
+        with _DLOCK: _DESC["err"] = "Stopped by an unexpected problem (%s)" % e.__class__.__name__
+    finally:
+        with _DLOCK: _DESC.update(running=False, current="")
 
 
 class ArchivePicturesMixin:
+    def a_describe_get(self, r):
+        """State of the describe run + whether the AI is set up (the same GROQ_API_KEY as the Describe-with-AI button)."""
+        from . import clipsummary
+        with _DLOCK: s = dict(_DESC)
+        s["available"] = clipsummary.ai_available(); s["described"] = sum(1 for v in _read_index().values() if isinstance(v, dict) and v.get("summary")); s["batch"] = int(os.getenv("ARCHIVE_DESCRIBE_BATCH", str(DESCRIBE_BATCH)) or DESCRIBE_BATCH)
+        return s
+
+    def a_describe_start(self, r):
+        """Body {clips:[{name, media_id, group}]}: describes the ones not described yet, in the background, at most ARCHIVE_DESCRIBE_BATCH per press. Body {stop:true} stops the run."""
+        from . import clipsummary
+        b = r.body or {}
+        if b.get("stop") is True:
+            with _DLOCK: _DESC["stop"] = True
+            return self.a_describe_get(r)
+        if not clipsummary.ai_available(): raise HttpError(503, "The AI is not set up: GROQ_API_KEY is empty in autoid.env on the Storigen machine")
+        if not isinstance(b.get("clips"), list): raise HttpError(400, "send the clips to describe")
+        todo = _pending([c for c in b["clips"][:2000] if isinstance(c, dict)])[:max(1, int(os.getenv("ARCHIVE_DESCRIBE_BATCH", str(DESCRIBE_BATCH)) or DESCRIBE_BATCH))]
+        with _DLOCK:
+            if _DESC["running"]: raise HttpError(409, "A describe run is already going on")
+            if not todo: return {**_DESC, "available": True, "described": sum(1 for v in _read_index().values() if isinstance(v, dict) and v.get("summary")), "note": "Nothing new to describe in this list"}
+            _DESC.update(running=True, stop=False, done=0, skipped=0, total=len(todo), err="", current="")      # claimed here, so two presses cannot start two runs
+        with self.db.tx() as cur: self.log(cur, r.user["username"], "archive_describe", {"clips": len(todo)})
+        threading.Thread(target=_run_batch, args=(todo,), daemon=True, name="archive-describe").start()
+        return self.a_describe_get(r)
+
     def a_scenes(self, r):
         """Scene search: the AI one-line description + tags of the archive clips described so far (written by  tools/archive_search_pilot.py index  into data/pilot/archive_index.json).
         No file = no scene search (the Archive search works by name exactly as before). The ranking is done in the page."""
